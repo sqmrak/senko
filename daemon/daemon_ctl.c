@@ -29,6 +29,7 @@
 #include "app_owner.h"
 #include "core/routing_profile.h"
 #include "direct_socket.h"
+#include <netinet/tcp.h>
 #include "direct_dns.h"
 #include "egress.h"
 #include "../common/senko_paths.h"
@@ -1149,9 +1150,16 @@ static int socks5_dial_via_loop(daemon_ctl_t *d, uint16_t socks_port,
    direct retry must use the same physical interface binding as direct flows */
 static int subfetch_connect_bound(const direct_socket_iface_t *iface,
                                    const struct sockaddr *addr, socklen_t addr_len,
-                                   long deadline) {
+                                   long deadline, int mss) {
     int fd = direct_socket_bound((void *)iface, addr->sa_family, SOCK_STREAM, NULL, 0);
     if (fd < 0) return -1;
+/* a direct answer that stalls after its first segments is retried with small
+   segments: a link that drops full size packets (mtu below 1500 with icmp
+   filtered) lets the first window through and then never delivers the rest.
+   the option must be set before connect to reach the syn */
+    if (mss > 0 && setsockopt(fd, IPPROTO_TCP, TCP_MAXSEG, &mss, sizeof mss) != 0)
+        fprintf(stderr, "senkod: cannot clamp the direct fetch mss to %d: %s\n",
+                mss, strerror(errno));
     if (connect(fd, addr, addr_len) == 0) return fd;
     if (errno == EINPROGRESS) {
         for (;;) {
@@ -1175,7 +1183,7 @@ static int subfetch_connect_bound(const direct_socket_iface_t *iface,
 }
 
 static int subfetch_dial_direct(daemon_ctl_t *d, const char *host, uint16_t port,
-                                int budget_ms, int tunnel_failed) {
+                                int budget_ms, int tunnel_failed, int mss) {
     if (budget_ms <= 0) return -1;
     long deadline = probe_now_ms() + budget_ms;
 
@@ -1218,7 +1226,7 @@ static int subfetch_dial_direct(daemon_ctl_t *d, const char *host, uint16_t port
             fprintf(stderr, "senkod: direct dial to %s refused address %s\n", host, shown);
             continue;
         }
-        fd = subfetch_connect_bound(&iface, ai->ai_addr, ai->ai_addrlen, deadline);
+        fd = subfetch_connect_bound(&iface, ai->ai_addr, ai->ai_addrlen, deadline, mss);
         if (fd >= 0) break;
         fprintf(stderr, "senkod: direct dial to %s could not connect to %s on %s\n",
                 host, shown, iface.ifname);
@@ -1237,7 +1245,7 @@ static int subfetch_dial_direct(daemon_ctl_t *d, const char *host, uint16_t port
                 addr.sin_port = htons(port);
                 addr.sin_addr.s_addr = addresses[i];
                 fd = subfetch_connect_bound(&iface, (struct sockaddr *)&addr,
-                                            sizeof addr, deadline);
+                                            sizeof addr, deadline, mss);
             }
         }
     }
@@ -1254,7 +1262,11 @@ typedef struct {
     void *real_ctx;
     int force_direct;
     int last_via_tunnel;
+    int direct_mss; /* 0 keeps the system default */
 } fetch_dial_ctx_t;
+
+/* tcp payload size for the second direct attempt, safe under a 1280 byte path */
+#define FETCH_RETRY_MSS 1200
 
 static int subfetch_dial(void *ctx, const char *host, uint16_t port, int budget_ms) {
     fetch_dial_ctx_t *w = (fetch_dial_ctx_t *)ctx;
@@ -1282,7 +1294,7 @@ static int subfetch_dial(void *ctx, const char *host, uint16_t port, int budget_
             }
         }
     }
-    return subfetch_dial_direct(d, host, port, budget_ms, w->force_direct);
+    return subfetch_dial_direct(d, host, port, budget_ms, w->force_direct, w->direct_mss);
 }
 
 /* the user's words for a failed download. what names the thing fetched */
@@ -1314,7 +1326,7 @@ int daemon_ctl_fetch(void *ctx, const char *url,
                      const char *request_header,
                      unsigned char *buf, size_t cap, size_t *len,
                      ctl_fetch_meta_t *meta) {
-    fetch_dial_ctx_t dial_ctx = { ctx, 0, 0 };
+    fetch_dial_ctx_t dial_ctx = { ctx, 0, 0, 0 };
     subfetch_cfg_t cfg;
     memset(&cfg, 0, sizeof cfg);
     cfg.dial = subfetch_dial;
@@ -1348,6 +1360,13 @@ int daemon_ctl_fetch(void *ctx, const char *url,
         cfg.progress_extend_ms = 0;
         r = subfetch_get_info(&cfg, url, buf, cap, len, 8000, &info);
     }
+/* a direct fetch that connected and then stalled or dropped: one more try on
+   a fresh connection with small segments. the app waits 20s, two 8s tries fit */
+    if ((r == SUBFETCH_ERR_TRANSPORT) && !dial_ctx.last_via_tunnel) {
+        dial_ctx.direct_mss = FETCH_RETRY_MSS;
+        fprintf(stderr, "senkod: subfetch retrying direct with mss %d\n", FETCH_RETRY_MSS);
+        r = subfetch_get_info(&cfg, url, buf, cap, len, 8000, &info);
+    }
     if (r != SUBFETCH_OK) {
         url_t eu;
         const char *host = url && url_parse(url, &eu) == URL_OK ? eu.host : "the server";
@@ -1378,6 +1397,7 @@ int daemon_ctl_fetch(void *ctx, const char *url,
         if (url && url_parse(url, &u) == URL_OK)
             fprintf(stderr, "senkod: subfetch failed: %s (rc=%d, http %d, body %zu, timeout %d, %s) %s://%s:%u/...\n",
                     why, (int)r, info.http_status, info.received, info.timed_out,
+                    dial_ctx.last_via_tunnel ? "via tunnel" : "direct",
                     u.is_https ? "https" : "http", u.host,
                     (unsigned)u.port);
         else
@@ -1413,7 +1433,7 @@ static amz_gw_status_t premium_request(void *ctx, const char *path, const char *
     char url[96];
     if (snprintf(url, sizeof url, "%s%s", AMZ_GW_BASE_URL, path) >= (int)sizeof url)
         return AMZ_GW_ERR_ARG;
-    fetch_dial_ctx_t dial_ctx = { ctx, 0, 0 };
+    fetch_dial_ctx_t dial_ctx = { ctx, 0, 0, 0 };
     subfetch_cfg_t cfg;
     memset(&cfg, 0, sizeof cfg);
     cfg.dial = subfetch_dial;
@@ -1426,6 +1446,12 @@ static amz_gw_status_t premium_request(void *ctx, const char *path, const char *
         fprintf(stderr, "senkod: premium gateway retrying direct, bypassing the tunnel\n");
         r = amz_gw_request(&cfg, url, NULL, payload, payload_len, answer, answer_cap,
                            answer_len, 10000, api_status, reason, reason_cap);
+    }
+    if ((r == AMZ_GW_ERR_NETWORK || r == AMZ_GW_ERR_TIMEOUT) && !dial_ctx.last_via_tunnel) {
+        dial_ctx.direct_mss = FETCH_RETRY_MSS;
+        fprintf(stderr, "senkod: premium gateway retrying direct with mss %d\n", FETCH_RETRY_MSS);
+        r = amz_gw_request(&cfg, url, NULL, payload, payload_len, answer, answer_cap,
+                           answer_len, 8000, api_status, reason, reason_cap);
     }
     if (r != AMZ_GW_OK) fprintf(stderr, "senkod: premium gateway request failed (%d)\n", (int)r);
     return r;
@@ -1445,7 +1471,7 @@ int daemon_ctl_premium(void *ctx, const char *op, const char *arg, char *out, si
    the tunnel when one is up and retries direct when that dial or handshake failed */
 int daemon_ctl_geo_fetch(void *ctx, const char *url, FILE *out, size_t max_bytes,
                          size_t *written, char *error, size_t error_cap) {
-    fetch_dial_ctx_t dial_ctx = { ctx, 0, 0 };
+    fetch_dial_ctx_t dial_ctx = { ctx, 0, 0, 0 };
     subfetch_cfg_t cfg;
     subfetch_info_t info;
     memset(&cfg, 0, sizeof cfg);
