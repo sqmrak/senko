@@ -6,6 +6,7 @@
 #import "ui_theme.h"
 #import "app_common.h"
 #import "crash_report.h"
+#import "senko_animation.h"
 #import "boykisser_field.h"
 
 static NSString * const kAboutTitle = @"t";
@@ -139,19 +140,26 @@ static void AboutStylePlate(UIView *plate) {
 @interface SenkoAboutHero : UIView {
 @public
     UIImageView *icon;
+    UIView      *card;
     UILabel     *name;
     UILabel     *tagline;
     UIView      *versionTile;
-    UIView      *systemTile;
-    UILabel     *versionCaption;
     UILabel     *versionValue;
-    UILabel     *systemCaption;
-    UILabel     *systemValue;
 }
 - (void)applyTheme;
+- (CGFloat)heightForWidth:(CGFloat)width;
 @end
 
-enum { kAboutHeroHeight = 262 };
+/* the card of the about screen as in suzu: the sticker, the name large, the version in a pill of the accent and a line about the app */
+enum {
+    kAboutCardMaxWidth = 520,
+    kAboutCardPad = 24,
+    kAboutStickerWidth = 144,
+    kAboutPillHeight = 28
+};
+
+#define ABOUT_ENTRANCE_DELAY 0.25
+#define ABOUT_ENTRANCE_DURATION 0.7
 
 static UILabel *AboutHeroLabel(UIView *host, UIFont *font) {
     UILabel *l = [[[UILabel alloc] initWithFrame:CGRectZero] autorelease];
@@ -164,85 +172,126 @@ static UILabel *AboutHeroLabel(UIView *host, UIFont *font) {
     return l;
 }
 
-@implementation SenkoAboutHero
+@implementation SenkoAboutHero {
+    BOOL _entered;
+}
 
 - (id)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
         self.backgroundColor = [UIColor clearColor];
-        NSString *path = [[NSBundle mainBundle] pathForResource:@"Icon-60@3x" ofType:@"png"];
+        card = [[UIView alloc] initWithFrame:CGRectZero];
+        [self addSubview:card];
+        NSString *path = [[NSBundle mainBundle] pathForResource:@"about-sticker" ofType:@"png"];
         icon = [[UIImageView alloc] initWithImage:
                 path ? [UIImage imageWithContentsOfFile:path] : nil];
-        icon.contentMode = UIViewContentModeScaleAspectFill;
-        icon.layer.masksToBounds = YES;
-        icon.layer.cornerRadius = 20.0f;
-        [self addSubview:icon];
-        name = [AboutHeroLabel(self, SenkoFontDisplay(30.0f)) retain];
+        icon.contentMode = UIViewContentModeScaleAspectFit;
+        [card addSubview:icon];
+        name = [AboutHeroLabel(card, SenkoFontDisplay(32.0f)) retain];
         name.text = @"Senko";
-        tagline = [AboutHeroLabel(self, SenkoFontBody(14.0f, NO)) retain];
+        tagline = [AboutHeroLabel(card, SenkoFontBody(15.0f, NO)) retain];
+        /* the line may need two rows on a narrow phone */
+        tagline.numberOfLines = 0;
+        tagline.lineBreakMode = NSLineBreakByWordWrapping;
+        tagline.adjustsFontSizeToFitWidth = NO;
 
         versionTile = [[UIView alloc] initWithFrame:CGRectZero];
-        systemTile = [[UIView alloc] initWithFrame:CGRectZero];
-        [self addSubview:versionTile];
-        [self addSubview:systemTile];
-        versionCaption = [AboutHeroLabel(versionTile, SenkoFontBody(12.0f, NO)) retain];
-        versionValue = [AboutHeroLabel(versionTile, SenkoFontBody(17.0f, YES)) retain];
-        systemCaption = [AboutHeroLabel(systemTile, SenkoFontBody(12.0f, NO)) retain];
-        systemValue = [AboutHeroLabel(systemTile, SenkoFontBody(17.0f, YES)) retain];
+        versionTile.layer.cornerRadius = kAboutPillHeight / 2.0f;
+        [card addSubview:versionTile];
+        versionValue = [AboutHeroLabel(versionTile, SenkoFontBody(13.0f, YES)) retain];
         versionValue.text = [SENKO_VERSION hasPrefix:@"v"]
             ? [SENKO_VERSION substringFromIndex:1] : SENKO_VERSION;
-        systemCaption.text = @"iOS";
-        systemValue.text = [NSString stringWithFormat:@"%@ · %@",
-                            [[UIDevice currentDevice] systemVersion], AboutSlice()];
     }
     return self;
 }
 
 - (void)dealloc {
     [icon release];
+    [card release];
     [name release];
     [tagline release];
     [versionTile release];
-    [systemTile release];
-    [versionCaption release];
     [versionValue release];
-    [systemCaption release];
-    [systemValue release];
     [super dealloc];
 }
 
 - (void)applyTheme {
     name.textColor = kInk;
     tagline.textColor = kInkMuted;
-    versionCaption.textColor = kInkMuted;
-    systemCaption.textColor = kInkMuted;
-    versionValue.textColor = kInk;
-    systemValue.textColor = kInk;
-    AboutStylePlate(versionTile);
-    AboutStylePlate(systemTile);
-    tagline.text = SenkoLocalizedText(@"Amnezia/VLESS Client");
-    versionCaption.text = SenkoLocalizedText(@"Version");
+    versionValue.textColor = kAccentBlue;
+    versionTile.backgroundColor = [kAccentBlue colorWithAlphaComponent:0.16f];
+    AboutStylePlate(card);
+    tagline.text = SenkoLocalizedText(@"A native VLESS/Hysteria/Amnezia client for iOS 5+");
+    [self setNeedsLayout];
+}
+
+- (CGFloat)cardWidthFor:(CGFloat)width {
+    CGFloat side = AboutSideMargin(width);
+    if (AboutRowsInsetBySystem())
+        side = [[UIDevice currentDevice] userInterfaceIdiom] == UIUserInterfaceIdiomPad
+            ? 45.0f : 10.0f;
+    return MIN((CGFloat)kAboutCardMaxWidth, width - side * 2.0f);
+}
+
+- (CGFloat)stickerHeight {
+    UIImage *image = icon.image;
+    return image && image.size.width > 0.0f
+        ? ceilf(kAboutStickerWidth * image.size.height / image.size.width) : (CGFloat)kAboutStickerWidth;
+}
+
+- (CGFloat)taglineHeightForCardWidth:(CGFloat)cardWidth {
+    return ceilf([tagline sizeThatFits:CGSizeMake(cardWidth - kAboutCardPad * 2.0f, 1000.0f)].height);
+}
+
+/* the height of the card and its margins for a width, so the table can place its header */
+- (CGFloat)heightForWidth:(CGFloat)width {
+    CGFloat cardWidth = [self cardWidthFor:width];
+    return 8.0f + 28.0f + [self stickerHeight] + 12.0f + 46.0f + kAboutPillHeight + 16.0f
+         + [self taglineHeightForCardWidth:cardWidth] + 28.0f + 12.0f;
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat w = self.bounds.size.width;
-    CGFloat side = AboutSideMargin(w);
-    if (AboutRowsInsetBySystem())
-        side = [[UIDevice currentDevice] userInterfaceIdiom] == UIUserInterfaceIdiomPad
-            ? 45.0f : 10.0f;
-    icon.frame = CGRectMake(floorf((w - 88.0f) * 0.5f), 22.0f, 88.0f, 88.0f);
-    name.frame = CGRectMake(side, 118.0f, w - side * 2.0f, 38.0f);
-    tagline.frame = CGRectMake(side, 156.0f, w - side * 2.0f, 18.0f);
-    CGFloat gap = 10.0f;
-    CGFloat tileW = floorf((w - side * 2.0f - gap) * 0.5f);
-    versionTile.frame = CGRectMake(side, 188.0f, tileW, 66.0f);
-    systemTile.frame = CGRectMake(w - side - tileW, 188.0f, tileW, 66.0f);
-    for (UIView *tile in [NSArray arrayWithObjects:versionTile, systemTile, nil]) {
-        UILabel *caption = tile == versionTile ? versionCaption : systemCaption;
-        UILabel *value = tile == versionTile ? versionValue : systemValue;
-        caption.frame = CGRectMake(8.0f, 11.0f, tileW - 16.0f, 16.0f);
-        value.frame = CGRectMake(8.0f, 29.0f, tileW - 16.0f, 24.0f);
-    }
+    CGFloat cardWidth = [self cardWidthFor:w];
+    CGFloat inner = cardWidth - kAboutCardPad * 2.0f;
+    CGFloat y = 28.0f;
+    CGFloat stickerHeight = [self stickerHeight];
+    icon.frame = CGRectMake(floorf((cardWidth - kAboutStickerWidth) * 0.5f), y, kAboutStickerWidth, stickerHeight);
+    y += stickerHeight + 12.0f;
+    name.frame = CGRectMake(kAboutCardPad, y, inner, 42.0f);
+    y += 46.0f;
+    CGFloat pillWidth = MIN(inner, ceilf([versionValue sizeThatFits:CGSizeMake(inner, kAboutPillHeight)].width) + 28.0f);
+    versionTile.frame = CGRectMake(floorf((cardWidth - pillWidth) * 0.5f), y, pillWidth, kAboutPillHeight);
+    versionValue.frame = versionTile.bounds;
+    y += kAboutPillHeight + 16.0f;
+    CGFloat lineHeight = [self taglineHeightForCardWidth:cardWidth];
+    tagline.frame = CGRectMake(kAboutCardPad, y, inner, lineHeight);
+    y += lineHeight + 28.0f;
+    card.frame = CGRectMake(floorf((w - cardWidth) * 0.5f), 8.0f, cardWidth, y);
+}
+
+/* the sticker wobbles in once, the first time the card is on screen, as in suzu */
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if (!self.window || _entered) return;
+    _entered = YES;
+    if (SenkoReduceMotion() || ![UIView areAnimationsEnabled]) return;
+    CFTimeInterval begin = CACurrentMediaTime() + ABOUT_ENTRANCE_DELAY;
+    CAKeyframeAnimation *scale = [CAKeyframeAnimation animationWithKeyPath:@"transform.scale"];
+    scale.values = [NSArray arrayWithObjects:[NSNumber numberWithFloat:0.55f], [NSNumber numberWithFloat:1.06f], [NSNumber numberWithFloat:1.0f], nil];
+    scale.keyTimes = [NSArray arrayWithObjects:[NSNumber numberWithFloat:0.0f], [NSNumber numberWithFloat:0.6f], [NSNumber numberWithFloat:1.0f], nil];
+    scale.duration = ABOUT_ENTRANCE_DURATION;
+    scale.beginTime = begin;
+    scale.fillMode = kCAFillModeBackwards;
+    scale.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+    [icon.layer addAnimation:scale forKey:@"entrance"];
+    CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    fade.fromValue = [NSNumber numberWithFloat:0.0f];
+    fade.toValue = [NSNumber numberWithFloat:1.0f];
+    fade.duration = 0.25;
+    fade.beginTime = begin;
+    fade.fillMode = kCAFillModeBackwards;
+    [icon.layer addAnimation:fade forKey:@"fade"];
 }
 
 @end
@@ -282,13 +331,14 @@ static UILabel *AboutHeroLabel(UIView *host, UIFont *font) {
     [self.view addSubview:_tv];
 
     _hero = [[SenkoAboutHero alloc] initWithFrame:
-             CGRectMake(0, 0, b.size.width, kAboutHeroHeight)];
+             CGRectMake(0, 0, b.size.width, 0)];
 /* five taps on the version open the developer section, like android's build number */
     _hero->versionTile.userInteractionEnabled = YES;
     [_hero->versionTile addGestureRecognizer:
         [[[UITapGestureRecognizer alloc] initWithTarget:self
                                                  action:@selector(versionTapped)] autorelease]];
     [_hero applyTheme];
+    _hero.frame = CGRectMake(0, 0, b.size.width, [_hero heightForWidth:b.size.width]);
     _tv.tableHeaderView = _hero;
 
     [self rebuildRows];
@@ -430,7 +480,7 @@ static UILabel *AboutHeroLabel(UIView *host, UIFont *font) {
     _tv.scrollIndicatorInsets = _tv.contentInset;
 /* uitableview only rereads the header height when the view is set again */
     if (fabsf((float)(_hero.frame.size.width - b.size.width)) > 0.5f) {
-        _hero.frame = CGRectMake(0, 0, b.size.width, kAboutHeroHeight);
+        _hero.frame = CGRectMake(0, 0, b.size.width, [_hero heightForWidth:b.size.width]);
         _tv.tableHeaderView = _hero;
         [_tv reloadData];
     }

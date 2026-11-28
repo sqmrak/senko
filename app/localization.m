@@ -137,7 +137,7 @@ static void SenkoBuildTranslations(void) {
     SenkoAddChineseTranslation(@"With a rule", @"已设规则");
 
     SenkoAddTranslation(@"About", @"О приложении");
-    SenkoAddTranslation(@"Amnezia/VLESS Client", @"Клиент Amnezia/VLESS");
+    SenkoAddTranslation(@"A native VLESS/Hysteria/Amnezia client for iOS 5+", @"Нативный клиент VLESS/Hysteria/Amnezia для iOS 5+");
     SenkoAddTranslation(@"Model", @"Модель");
     SenkoAddTranslation(@"iOS version", @"Версия iOS");
     SenkoAddTranslation(@"Architecture", @"Архитектура");
@@ -853,7 +853,7 @@ static void SenkoBuildTranslations(void) {
 /* common screen text: Chinese is kept here instead of relying on system
    strings, because the app runs on iOS 5 where no localization bundle exists */
     SenkoAddChineseTranslation(@"About", @"关于");
-    SenkoAddChineseTranslation(@"Amnezia/VLESS Client", @"Amnezia/VLESS 客户端");
+    SenkoAddChineseTranslation(@"A native VLESS/Hysteria/Amnezia client for iOS 5+", @"适用于 iOS 5+ 的原生 VLESS/Hysteria/Amnezia 客户端");
     SenkoAddChineseTranslation(@"Model", @"型号");
     SenkoAddChineseTranslation(@"iOS version", @"iOS 版本");
     SenkoAddChineseTranslation(@"Architecture", @"架构");
