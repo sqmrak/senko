@@ -121,4 +121,4 @@ needs `SENKO_TC SENKO_SDK_V7 SENKO_SDK_V64 SENKO_SDK_VE SENKO_CRT_V7 SENKO_OSSL_
 
 ## license
 
-[gpl v2](LICENSE). emoji: Twemoji, CC BY 4.0 (`app/emoji/`).
+[gpl v2](LICENSE). emoji artwork and unicode data: see `app/text/emoji-NOTICE.txt`.

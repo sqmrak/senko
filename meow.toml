@@ -76,14 +76,23 @@ files = [
   "app/third_party/zbar/zbar/qrcode/util.c",
 ]
 
+# libwebp decodes the emoji pack: ImageIO of ios 4.3 to 8 does not read webp, and the pack as png was four times the size. only the decoder
+# is built, as upstream ships it
+[target.webp]
+slices = ["armv7", "arm64"]
+link = "none"
+cflags = ["-std=c99", "-O2", "-w", "-fmacro-prefix-map=app/=", "-Iapp/third_party/libwebp"]
+[[target.webp.src]]
+files = ["app/third_party/libwebp/src/dec/*.c", "app/third_party/libwebp/src/dsp/*.c", "app/third_party/libwebp/src/utils/*.c"]
+
 [target.app]
 slices = ["armv7", "arm64"]
-objects_from = ["zbar"]
+objects_from = ["zbar", "webp"]
 output = "build/${slice}/senko"
 cflags = ["-fno-objc-arc", "-fblocks", "-Wall", "-Wextra", "-O2", "-fmacro-prefix-map=app/=",
           "-Iapp", "-Iapp/theme", "-Iapp/third_party/zbar/include",
           "-Iapp/third_party/zbar/zbar", "-Iapp/third_party/zbar/zbar/decoder",
-          "-Iapp/third_party/zbar/zbar/qrcode"]
+          "-Iapp/third_party/zbar/zbar/qrcode", "-Iapp/third_party/libwebp"]
 ldflags = ["-framework", "UIKit", "-framework", "Foundation",
            "-framework", "CFNetwork", "-framework", "CoreText",
            "-framework", "CoreGraphics", "-framework", "QuartzCore",
@@ -103,6 +112,10 @@ files = [
   "app/crash_report.m",
   "app/localization.m",
   "app/emoji_text.m",
+  "app/text/exteria_emoji.c",
+  "app/text/exteria_emoji_data.c",
+  "app/text/exteria_text_class.c",
+  "app/text/exteria_font_fallback.m",
   "app/main_vc.m",
   "app/main_vc_decor.m",
   "app/main_vc_list.m",
@@ -668,12 +681,46 @@ from = "app/third_party/zbar/COPYING"
 to = "var/jb/usr/share/doc/senko/zbar-LICENSE"
 
 [[deb.release.file]]
-from = "app/emoji/ATTRIBUTION.txt"
-to = "var/jb/usr/share/doc/senko/twemoji-ATTRIBUTION"
+from = "app/third_party/libwebp/COPYING"
+to = "var/jb/usr/share/doc/senko/libwebp-LICENSE"
 
 [[deb.release.file]]
-from = "app/emoji/LICENSE-GRAPHICS"
-to = "var/jb/usr/share/doc/senko/twemoji-LICENSE"
+from = "app/text/emoji-NOTICE.txt"
+to = "var/jb/usr/share/doc/senko/emoji-NOTICE"
+
+[[deb.release.file]]
+from = "app/text/Fallback-LICENSE.txt"
+to = "var/jb/usr/share/doc/senko/font-fallback-LICENSE"
+
+[[deb.release.file]]
+from = "app/text/emoji.pack"
+to = "var/jb/Applications/Senko.app/emoji.pack"
+mode = "644"
+
+[[deb.release.file]]
+from = "app/text/NotoSansMath-Regular.ttf"
+to = "var/jb/Applications/Senko.app/NotoSansMath-Regular.ttf"
+mode = "644"
+
+[[deb.release.file]]
+from = "app/text/NotoSansSymbols-Regular.ttf"
+to = "var/jb/Applications/Senko.app/NotoSansSymbols-Regular.ttf"
+mode = "644"
+
+[[deb.release.file]]
+from = "app/text/NotoSansSymbols2-Regular.ttf"
+to = "var/jb/Applications/Senko.app/NotoSansSymbols2-Regular.ttf"
+mode = "644"
+
+[[deb.release.file]]
+from = "app/text/Unifont.otf"
+to = "var/jb/Applications/Senko.app/Unifont.otf"
+mode = "644"
+
+[[deb.release.file]]
+from = "app/text/UnifontUpper.otf"
+to = "var/jb/Applications/Senko.app/UnifontUpper.otf"
+mode = "644"
 
 [[deb.release.file]]
 from = "build/fat/senko"
@@ -834,12 +881,6 @@ mode = "644"
 from = "app/icons/glyphs"
 to = "var/jb/Applications/Senko.app"
 exclude = ["src"]
-mode = "644"
-
-
-[[deb.release.tree]]
-from = "app/emoji"
-to = "var/jb/Applications/Senko.app/emoji"
 mode = "644"
 
 

@@ -1,0 +1,9 @@
+emoji.pack contains the emoji artwork supplied by its owner. Senko ships the Exteria pack as it is, WebP pictures that libwebp (BSD license, app/third_party/libwebp/COPYING) decodes.
+Exteria's tools/make_emoji.py builds the pack and the emoji table.
+
+The source pack's notice attributes 19 pictures to Noto Emoji 3D, Copyright Google LLC,
+licensed under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+
+The emoji table follows the Unicode emoji data files, Copyright Unicode, Inc.,
+https://www.unicode.org/terms_of_use.html
+

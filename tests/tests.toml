@@ -1,6 +1,15 @@
 # host tests, one table per program, built with the host compiler and run in tests/
 # each runs in tests/ because the programs read fixtures by relative path
 
+[test.emoji]
+src = ["tests/test_emoji.c", "app/text/exteria_emoji.c", "app/text/exteria_emoji_data.c"]
+cflags = ["-std=c99", "-O2", "-Iapp/text"]
+cwd = "tests"
+
+[test.emoji-pack]
+run = ["python3", "tests/test_emoji_pack.py"]
+inputs = ["tests/test_emoji_pack.py", "app/text/emoji.pack", "app/text/exteria_emoji_data.c"]
+
 [test.ctl_server]
 src = [
   "tests/test_ctl_server.c",
@@ -2186,15 +2195,10 @@ cwd = "tests"
 [test.py_karing_zip]
 run = ["python3", "test_karing_zip.py"]
 cwd = "tests"
-inputs = ["tests/*.py", "tests/*.inc", "packaging/DEBIAN/*", "packaging/var/jb/usr/lib/senko/launchd.sh", "app/emoji/*"]
+inputs = ["tests/*.py", "tests/*.inc", "packaging/DEBIAN/*", "packaging/var/jb/usr/lib/senko/launchd.sh", "app/text/emoji.pack"]
 
 [test.py_launchd_install]
 run = ["python3", "test_launchd_install.py"]
 cwd = "tests"
-inputs = ["tests/*.py", "tests/*.inc", "packaging/DEBIAN/*", "packaging/var/jb/usr/lib/senko/launchd.sh", "app/emoji/*"]
-
-[test.py_check_emoji_assets]
-run = ["python3", "check_emoji_assets.py"]
-cwd = "tests"
-inputs = ["tests/*.py", "tests/*.inc", "packaging/DEBIAN/*", "packaging/var/jb/usr/lib/senko/launchd.sh", "app/emoji/*"]
+inputs = ["tests/*.py", "tests/*.inc", "packaging/DEBIAN/*", "packaging/var/jb/usr/lib/senko/launchd.sh", "app/text/emoji.pack"]
 

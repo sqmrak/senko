@@ -427,9 +427,6 @@ static UILabel *AboutHeroLabel(UIView *host, UIFont *font) {
                 developer,
                 [self row:@"Sponsors" value:kAboutSponsors glyph:@"glyph-rocket.png" action:NULL],
                 [self row:@"Official testers" value:kAboutTesters glyph:@"glyph-search.png" action:NULL],
-                [self row:@"Emoji artwork"
-                    value:SenkoLocalizedText(@"Twemoji by Twitter, Inc. and contributors (CC BY 4.0)")
-                    glyph:@"glyph-palette.png" action:NULL],
                 nil], kAboutValue, nil],
         nil];
     [_sections release];

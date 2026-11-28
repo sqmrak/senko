@@ -152,7 +152,6 @@ static void SenkoBuildTranslations(void) {
     SenkoAddTranslation(@"Sponsors", @"Спонсоры");
     SenkoAddTranslation(@"Official testers", @"Официальные тестеры");
     SenkoAddTranslation(@"Emoji artwork", @"Эмодзи");
-    SenkoAddTranslation(@"Twemoji by Twitter, Inc. and contributors (CC BY 4.0)", @"Twemoji от Twitter, Inc. и участников проекта (CC BY 4.0)");
     SenkoAddTranslation(@"system TLS, the compatibility hook is not injected", @"системный TLS, compatibility hook не внедряется");
     SenkoAddTranslation(@"external tlsfix present, senkotlsfix hooks stay off", @"внешний tlsfix найден, хуки senkotlsfix отключены");
     SenkoAddTranslation(@"senkotlsfix, Safari TLS 1.3 when MobileSubstrate is installed", @"senkotlsfix для TLS 1.3 в Safari при установленном MobileSubstrate");
@@ -868,7 +867,6 @@ static void SenkoBuildTranslations(void) {
     SenkoAddChineseTranslation(@"Sponsors", @"赞助者");
     SenkoAddChineseTranslation(@"Official testers", @"官方测试者");
     SenkoAddChineseTranslation(@"Emoji artwork", @"表情图案");
-    SenkoAddChineseTranslation(@"Twemoji by Twitter, Inc. and contributors (CC BY 4.0)", @"Twitter, Inc. 及贡献者的 Twemoji（CC BY 4.0）");
     SenkoAddChineseTranslation(@"system TLS, the compatibility hook is not injected", @"系统 TLS，不注入兼容性 hook");
     SenkoAddChineseTranslation(@"external tlsfix present, senkotlsfix hooks stay off", @"检测到外部 tlsfix，保持 senkotlsfix hook 关闭");
     SenkoAddChineseTranslation(@"senkotlsfix, Safari TLS 1.3 when MobileSubstrate is installed", @"senkotlsfix，用于 MobileSubstrate 下 Safari TLS 1.3");
