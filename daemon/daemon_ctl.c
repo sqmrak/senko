@@ -1376,7 +1376,7 @@ int daemon_ctl_fetch(void *ctx, const char *url,
 /* redaction prevents subscription credentials from reaching system logs */
         url_t u;
         if (url && url_parse(url, &u) == URL_OK)
-            fprintf(stderr, "senkod: subfetch failed: %s (rc=%d, http %d, body %zu, timeout %d) %s://%s:%u/...\n",
+            fprintf(stderr, "senkod: subfetch failed: %s (rc=%d, http %d, body %zu, timeout %d, %s) %s://%s:%u/...\n",
                     why, (int)r, info.http_status, info.received, info.timed_out,
                     u.is_https ? "https" : "http", u.host,
                     (unsigned)u.port);
@@ -1780,8 +1780,10 @@ static void probe_measure_clock(daemon_ctl_t *d) {
    the wifi radio added while it dozed, so the number is the delay of a real
    request carried through the server instead. a failure leaves in reason what
    is wrong, in words the app translates */
-static int diagnose_server(daemon_ctl_t *d, const vl_server_t *server, int timeout_ms, int tcp_only,
+static int diagnose_server(daemon_ctl_t *d, const vl_server_t *server, int timeout_ms,
+                           senko_ping_method_t method,
                            char *reason, size_t reason_cap) {
+    const int tcp_only = method == SENKO_PING_TCP;
     net_diag_t diag;
     memset(&diag, 0, sizeof diag);
     diag.proto = server->proto;
@@ -1806,6 +1808,7 @@ static int diagnose_server(daemon_ctl_t *d, const vl_server_t *server, int timeo
     int ms = tcp_only
         ? real_probe_tcp(server, ip, probe_bind_physical_interface, timeout_ms, text, sizeof text)
         : real_probe_run(server, ip, probe_bind_physical_interface, timeout_ms,
+                         method == SENKO_PING_PROXY_HEAD ? REAL_PROBE_HEAD : REAL_PROBE_GET,
                          &diag, text, sizeof text);
     probe_bypass_remove(d, ip, bypassed);
     if (!tcp_only && ms < 0 && net_diag_wants_clock(&diag)) {
@@ -1826,7 +1829,7 @@ int daemon_ctl_probe_server(void *ctx, const vl_server_t *server) {
     daemon_ctl_t *d = (daemon_ctl_t *)ctx;
     if (!d || !server) return -1;
     if (server->proto != VL_PROTO_HYSTERIA2)
-        return diagnose_server(d, server, 6000, 0, NULL, 0);
+        return diagnose_server(d, server, 6000, d->settings.ping_method, NULL, 0);
 
     char ip[INET_ADDRSTRLEN];
     if (!net_resolve_public_ipv4(server->host, server->port,
@@ -2142,7 +2145,7 @@ int daemon_ctl_verify_tunnel(void *ctx, char *reason, size_t reason_cap) {
         char why[256];
         why[0] = '\0';
         if (d->started_set && d->started.proto != VL_PROTO_HYSTERIA2 &&
-            diagnose_server(d, &d->started, 5000, 0, why, sizeof why) < 0 && why[0]) {
+            diagnose_server(d, &d->started, 5000, SENKO_PING_PROXY_GET, why, sizeof why) < 0 && why[0]) {
             if (reason && reason_cap) snprintf(reason, reason_cap, "server: %s", why);
         } else if (reason && reason_cap) {
             snprintf(reason, reason_cap, "%s",
@@ -2175,11 +2178,11 @@ static int check_run(daemon_ctl_t *d, const char *mode, const vl_server_t *serve
        from a server that refuses the proxy, which the list ping cannot */
     if (strcmp(mode, "tcp") == 0) {
         if (server->proto == VL_PROTO_HYSTERIA2) return daemon_ctl_probe_server(d, server);
-        return diagnose_server(d, server, 6000, 1, reason, reason_cap);
+        return diagnose_server(d, server, 6000, SENKO_PING_TCP, reason, reason_cap);
     }
     if (strcmp(mode, "real") == 0) {
         if (server->proto != VL_PROTO_HYSTERIA2)
-            return diagnose_server(d, server, 6000, 0, reason, reason_cap);
+            return diagnose_server(d, server, 6000, SENKO_PING_PROXY_GET, reason, reason_cap);
         int ms = daemon_ctl_probe_server(d, server);
         if (ms < 0 && reason && reason_cap)
             snprintf(reason, reason_cap, "no answer through the server");
@@ -2228,7 +2231,7 @@ static int check_run(daemon_ctl_t *d, const char *mode, const vl_server_t *serve
                 snprintf(reason, reason_cap, "profile uses an unsupported transport or security mode");
             return -1;
         }
-        return diagnose_server(d, server, 6000, 0, reason, reason_cap);
+        return diagnose_server(d, server, 6000, SENKO_PING_PROXY_GET, reason, reason_cap);
     }
 
     if (reason && reason_cap) snprintf(reason, reason_cap, "unknown check type");

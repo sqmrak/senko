@@ -19,6 +19,7 @@ void daemon_settings_defaults(daemon_settings_t *s) {
     s->reconnect_max_attempts = SENKO_DEFAULT_RECONNECT_ATTEMPTS;
     s->sub_refresh_hours = 0;
     s->failover = 0;
+    s->ping_method = SENKO_PING_PROXY_GET;
     s->force_backend = SENKO_BACKEND_AUTO;
     s->sub_ignore_gating = 0;
     s->trace = 0;
@@ -32,6 +33,15 @@ const char *daemon_settings_backend_name(senko_backend_force_t forced) {
         case SENKO_BACKEND_AUTO:      break;
     }
     return "auto";
+}
+
+const char *daemon_settings_ping_name(senko_ping_method_t method) {
+    switch (method) {
+        case SENKO_PING_PROXY_HEAD: return "proxy-head";
+        case SENKO_PING_TCP:        return "tcp";
+        case SENKO_PING_PROXY_GET:  break;
+    }
+    return "proxy-get";
 }
 
 static int parse_uint16(const char *s, const char *end, uint16_t *out) {
@@ -154,6 +164,17 @@ settings_status_t daemon_settings_set(daemon_settings_t *s,
         s->failover = b;
         return SETTINGS_OK;
     }
+    if (key_is(key, key_len, "ping_method")) {
+        if (val_len == 9 && memcmp(val, "proxy-get", 9) == 0)
+            s->ping_method = SENKO_PING_PROXY_GET;
+        else if (val_len == 10 && memcmp(val, "proxy-head", 10) == 0)
+            s->ping_method = SENKO_PING_PROXY_HEAD;
+        else if (val_len == 3 && memcmp(val, "tcp", 3) == 0)
+            s->ping_method = SENKO_PING_TCP;
+        else
+            return SETTINGS_ERR_VALUE;
+        return SETTINGS_OK;
+    }
     if (key_is(key, key_len, "force_backend")) {
         if (val_len == 4 && memcmp(val, "auto", 4) == 0)
             s->force_backend = SENKO_BACKEND_AUTO;
@@ -244,6 +265,7 @@ int daemon_settings_serialize(const daemon_settings_t *s, char *buf, size_t cap,
     SETTINGS_EMIT("SET reconnect_max_attempts %d\n", s->reconnect_max_attempts);
     SETTINGS_EMIT("SET sub_refresh_hours %d\n", s->sub_refresh_hours);
     SETTINGS_EMIT("SET failover %d\n", s->failover ? 1 : 0);
+    SETTINGS_EMIT("SET ping_method %s\n", daemon_settings_ping_name(s->ping_method));
     SETTINGS_EMIT("SET force_backend %s\n",
                   daemon_settings_backend_name(s->force_backend));
     SETTINGS_EMIT("SET sub_ignore_gating %d\n", s->sub_ignore_gating ? 1 : 0);

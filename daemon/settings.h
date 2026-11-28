@@ -20,6 +20,14 @@ extern "C" {
 #define SETTINGS_KEY_MAX   32
 #define SETTINGS_VALUE_MAX 64
 
+/* how the server list measures a ping. the first two carry a request through
+   the server, tcp times the connect to the server port only */
+typedef enum {
+    SENKO_PING_PROXY_GET = 0,
+    SENKO_PING_PROXY_HEAD,
+    SENKO_PING_TCP
+} senko_ping_method_t;
+
 /* which backend the developer screen pinned. AUTO picks on its own, which is
    what every normal install runs */
 typedef enum {
@@ -40,6 +48,7 @@ typedef struct {
     int      reconnect_max_attempts; /* 0 retries until it works */
     int      sub_refresh_hours; /* 0 turns scheduled refreshes off */
     int      failover; /* walk the current section when a server will not come up */
+    senko_ping_method_t ping_method; /* the list ping only, checks keep their own mode */
 
 /* the developer overrides. they exist because the ladders below them choose
    silently, and a tester who cannot pin a rung cannot tell which one broke */
@@ -55,6 +64,9 @@ typedef enum {
 } settings_status_t;
 
 void daemon_settings_defaults(daemon_settings_t *s);
+
+/* the word the control protocol and the config file use for a ping method */
+const char *daemon_settings_ping_name(senko_ping_method_t method);
 
 /* the word the control protocol and the config file use for a pinned backend */
 const char *daemon_settings_backend_name(senko_backend_force_t forced);

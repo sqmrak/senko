@@ -73,6 +73,7 @@ int main(void) {
     settings.reconnect_max_attempts = 9;
     settings.sub_refresh_hours = 6;
     settings.failover = 1;
+    settings.ping_method = SENKO_PING_PROXY_HEAD;
     settings.block_response = DNS_BLOCK_NXDOMAIN;
     ok("persistent rule added", store_add_rule(&st,
        "block domain-keyword tracker", 28, NULL) == STORE_OK);
@@ -90,6 +91,7 @@ int main(void) {
        loaded_settings.reconnect_max_attempts == 9 &&
        loaded_settings.sub_refresh_hours == 6 &&
        loaded_settings.failover == 1 &&
+       loaded_settings.ping_method == SENKO_PING_PROXY_HEAD &&
        loaded_settings.block_response == DNS_BLOCK_NXDOMAIN &&
        loaded.rules.count == 1 &&
        ruleset_match_domain(&loaded.rules, "cdn.tracker.test", NULL) ==
@@ -133,6 +135,21 @@ int main(void) {
 
     {
         daemon_settings_t probe;
+        daemon_settings_defaults(&probe);
+        ok("the default ping carries a get request",
+           probe.ping_method == SENKO_PING_PROXY_GET);
+        ok("tcp ping method is accepted",
+           daemon_settings_set(&probe, "ping_method", 11, "tcp", 3) == SETTINGS_OK &&
+           probe.ping_method == SENKO_PING_TCP);
+        ok("head ping method is accepted",
+           daemon_settings_set(&probe, "ping_method", 11, "proxy-head", 10) == SETTINGS_OK &&
+           probe.ping_method == SENKO_PING_PROXY_HEAD);
+        ok("an unknown ping method is refused and keeps the old one",
+           daemon_settings_set(&probe, "ping_method", 11, "icmp", 4) == SETTINGS_ERR_VALUE &&
+           probe.ping_method == SENKO_PING_PROXY_HEAD);
+        ok("ping method names round trip",
+           strcmp(daemon_settings_ping_name(SENKO_PING_PROXY_GET), "proxy-get") == 0 &&
+           strcmp(daemon_settings_ping_name(SENKO_PING_TCP), "tcp") == 0);
         daemon_settings_defaults(&probe);
         ok("the defaults pin nothing",
            probe.force_backend == SENKO_BACKEND_AUTO && probe.trace == 0);

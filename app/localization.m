@@ -90,6 +90,12 @@ static void SenkoBuildTranslations(void) {
     SenkoAddChineseTranslation(@"Profiles come from your subscriptions. A change applies the next time the tunnel connects.", @"配置来自您的订阅。更改将在下次连接隧道时生效。");
     SenkoAddTranslation(@"Reading the app list...", @"Чтение списка приложений...");
     SenkoAddChineseTranslation(@"Reading the app list...", @"正在读取应用列表...");
+    SenkoAddTranslation(@"Ping method", @"Способ пинга");
+    SenkoAddChineseTranslation(@"Ping method", @"延迟测试方式");
+    SenkoAddTranslation(@"Proxy methods send a request through each server. TCP only times the connection to its port.",
+        @"Прокси-способы отправляют запрос через каждый сервер. TCP измеряет только подключение к его порту.");
+    SenkoAddChineseTranslation(@"Proxy methods send a request through each server. TCP only times the connection to its port.",
+        @"代理方式会通过每个服务器发送请求。TCP 仅测量到其端口的连接时间。");
     SenkoAddTranslation(@"Reading the profile from the daemon...", @"Чтение профиля из демона...");
     SenkoAddChineseTranslation(@"Reading the profile from the daemon...", @"正在从守护进程读取配置...");
     SenkoAddTranslation(@"rest direct", @"остальное напрямую");

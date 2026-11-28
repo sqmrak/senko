@@ -116,13 +116,21 @@ static void classify_stop(net_diag_t *diag, const net_fail_t *fail, const sessio
 
 int real_probe_run(const vl_server_t *server, const char *ip,
                    real_probe_bind_fn bind_fd, int timeout_ms,
+                   real_probe_method_t method,
                    net_diag_t *diag_out, char *reason, size_t reason_cap) {
-    static const char request[] =
+    static const char get_request[] =
         "GET /generate_204 HTTP/1.1\r\n"
         "Host: " REAL_PROBE_HOST "\r\n"
         "User-Agent: senko\r\n"
         "Connection: close\r\n\r\n";
-    const size_t request_len = sizeof request - 1;
+    static const char head_request[] =
+        "HEAD /generate_204 HTTP/1.1\r\n"
+        "Host: " REAL_PROBE_HOST "\r\n"
+        "User-Agent: senko\r\n"
+        "Connection: close\r\n\r\n";
+    const char *request = method == REAL_PROBE_HEAD ? head_request : get_request;
+    const size_t request_len = method == REAL_PROBE_HEAD ? sizeof head_request - 1
+                                                         : sizeof get_request - 1;
     net_diag_t local;
     net_diag_t *diag = diag_out ? diag_out : &local;
     memset(diag, 0, sizeof *diag);

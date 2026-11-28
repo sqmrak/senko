@@ -33,6 +33,7 @@ typedef struct {
     fake_mode_t mode;
     int connect_ok;   /* the CONNECT bytes were exactly the socks5 domain form */
     int request_ok;   /* the http request asked the probe host for 204 */
+    char verb[8];     /* first word of that request */
 } fake_proxy_t;
 
 static int read_exact(int fd, uint8_t *buf, size_t len) {
@@ -78,7 +79,9 @@ static void *fake_proxy_main(void *arg) {
         req[rl] = '\0';
         if (strstr(req, "\r\n\r\n")) break;
     }
-    p->request_ok = strncmp(req, "GET /generate_204 HTTP/1.1\r\n", 28) == 0 &&
+    snprintf(p->verb, sizeof p->verb, "%.4s", req);
+    p->request_ok = (strncmp(req, "GET /generate_204 HTTP/1.1\r\n", 28) == 0 ||
+                     strncmp(req, "HEAD /generate_204 HTTP/1.1\r\n", 29) == 0) &&
                     strstr(req, "\r\nHost: " REAL_PROBE_HOST "\r\n") != NULL;
     if (p->mode == FAKE_SILENT) {
         char drain[64];
@@ -124,6 +127,8 @@ static void count_bind(int fd) {
     g_binds++;
 }
 
+static real_probe_method_t g_method = REAL_PROBE_GET;
+
 static int run_mode(fake_mode_t mode, int timeout_ms, fake_proxy_t *out,
                     char *reason, size_t cap, int64_t *elapsed) {
     uint16_t port = 0;
@@ -136,7 +141,7 @@ static int run_mode(fake_mode_t mode, int timeout_ms, fake_proxy_t *out,
     vl_server_t s;
     socks_profile(&s, port);
     int64_t start = senko_now_ms();
-    int ms = real_probe_run(&s, "127.0.0.1", count_bind, timeout_ms, NULL, reason, cap);
+    int ms = real_probe_run(&s, "127.0.0.1", count_bind, timeout_ms, g_method, NULL, reason, cap);
     *elapsed = senko_now_ms() - start;
     /* a silent proxy keeps reading until the probe hangs up */
     pthread_join(t, NULL);
@@ -154,6 +159,15 @@ int main(void) {
     ok("connect bytes use the socks5 domain type", p.connect_ok);
     ok("request asks the probe host", p.request_ok);
     ok("bind hook ran before connect", g_binds == 1);
+    ok("default probe sends GET", strcmp(p.verb, "GET ") == 0);
+
+    g_method = REAL_PROBE_HEAD;
+    ms = run_mode(FAKE_ANSWER, 2000, &p, reason, sizeof reason, &elapsed);
+    ok("head probe is measured", ms >= 0 && ms <= elapsed);
+    ok("head probe sends HEAD", strcmp(p.verb, "HEAD") == 0 && p.request_ok);
+    ms = run_mode(FAKE_HTTP_ERROR, 2000, &p, reason, sizeof reason, &elapsed);
+    ok("head probe still rejects an http error", ms == -1 && strstr(reason, "HTTP 503"));
+    g_method = REAL_PROBE_GET;
 
     ms = run_mode(FAKE_CLOSE, 2000, &p, reason, sizeof reason, &elapsed);
     ok("closed proxy fails", ms == -1 && reason[0]);
@@ -173,11 +187,11 @@ int main(void) {
     close(lf);
     vl_server_t s;
     socks_profile(&s, port);
-    ms = real_probe_run(&s, "127.0.0.1", NULL, 1000, NULL, reason, sizeof reason);
+    ms = real_probe_run(&s, "127.0.0.1", NULL, 1000, REAL_PROBE_GET, NULL, reason, sizeof reason);
     ok("refused connect fails", ms == -1 && strstr(reason, "refused the connection on port") != NULL);
 
     s.proto = VL_PROTO_HYSTERIA2;
-    ms = real_probe_run(&s, "127.0.0.1", NULL, 1000, NULL, reason, sizeof reason);
+    ms = real_probe_run(&s, "127.0.0.1", NULL, 1000, REAL_PROBE_GET, NULL, reason, sizeof reason);
     ok("hysteria2 is not probed here", ms == -1 &&
        strcmp(reason, "unsupported transport") == 0);
 

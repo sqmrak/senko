@@ -19,6 +19,13 @@ extern "C" {
    connects, so a running tunnel cannot answer the handshake itself */
 typedef void (*real_probe_bind_fn)(int fd);
 
+/* the request the probe carries through the server. head costs the same round
+   trip as get and asks a cdn edge for no body */
+typedef enum {
+    REAL_PROBE_GET = 0,
+    REAL_PROBE_HEAD = 1
+} real_probe_method_t;
+
 /* the delay a user actually waits for: tcp to the server, its tls or reality
    handshake, the proxy request and one http answer from REAL_PROBE_HOST
    carried back through it. a tcp connect alone measures the nearest cdn edge
@@ -29,6 +36,7 @@ typedef void (*real_probe_bind_fn)(int fd);
    can word it again with net_diag_text */
 int real_probe_run(const vl_server_t *server, const char *ip,
                    real_probe_bind_fn bind_fd, int timeout_ms,
+                   real_probe_method_t method,
                    net_diag_t *diag, char *reason, size_t reason_cap);
 
 /* a bare tcp check of the server port, with the same socket diagnosis */

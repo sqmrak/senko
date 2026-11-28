@@ -55,6 +55,7 @@ typedef enum {
     SenkoRowFailover,
     SenkoRowAttempts,
     SenkoRowSubRefresh,
+    SenkoRowPing,
     SenkoRowTheme,
     SenkoRowSnow,
     SenkoRowLanguage,
@@ -72,7 +73,7 @@ typedef enum {
 
 static const SenkoSettingsRow kSenkoMainRows[] = {
     SenkoRowAutoConnect, SenkoRowQuickConnect, SenkoRowReconnect,
-    SenkoRowFailover, SenkoRowAttempts, SenkoRowSubRefresh
+    SenkoRowFailover, SenkoRowAttempts, SenkoRowSubRefresh, SenkoRowPing
 };
 static const SenkoSettingsRow kSenkoAppRows[] = {
     SenkoRowTheme, SenkoRowSnow, SenkoRowLanguage, SenkoRowStats, SenkoRowLogs,
@@ -95,6 +96,7 @@ static const SenkoSettingsRowInfo kSenkoRowInfo[] = {
     [SenkoRowFailover]     = { "Try another server",      "glyph-shuffle.png" },
     [SenkoRowAttempts]     = { "Reconnect attempts",      "glyph-repeat.png" },
     [SenkoRowSubRefresh]   = { "Update subscriptions",    "glyph-cloud.png" },
+    [SenkoRowPing]         = { "Ping method",             "glyph-port.png" },
     [SenkoRowTheme]        = { "Theme",                   "glyph-palette.png" },
     [SenkoRowSnow]         = { "Falling snow",            "glyph-snow.png" },
     [SenkoRowLanguage]     = { "Language",                "glyph-globe.png" },
@@ -120,6 +122,17 @@ static NSString *SenkoRefreshIntervalName(NSString *hours) {
     int h = [hours intValue];
     if (h <= 0) return SenkoLocalizedText(@"Off");
     return [NSString stringWithFormat:SenkoLocalizedText(@"Every %@"), SenkoHoursText(h)];
+}
+
+/* the words the daemon stores for a list ping, in the order of the menu */
+static const char *const kSenkoPingValues[] = { "proxy-get", "proxy-head", "tcp" };
+static const char *const kSenkoPingNames[]  = { "Proxy GET", "Proxy HEAD", "TCP" };
+
+static NSString *SenkoPingMethodName(NSString *value) {
+    for (size_t i = 0; i < sizeof kSenkoPingValues / sizeof kSenkoPingValues[0]; ++i)
+        if ([value isEqualToString:[NSString stringWithUTF8String:kSenkoPingValues[i]]])
+            return [NSString stringWithUTF8String:kSenkoPingNames[i]];
+    return [NSString stringWithUTF8String:kSenkoPingNames[0]];
 }
 
 /* the three text settings share one editor, keyed by the row that opened it */
@@ -526,6 +539,10 @@ static NSString *SenkoTextSettingKey(SenkoSettingsRow row) {
             cell.detailTextLabel.text = [self daemonValue:
                 SenkoRefreshIntervalName([_settings objectForKey:@"sub_refresh_hours"])];
             break;
+        case SenkoRowPing:
+            cell.detailTextLabel.text = [self daemonValue:
+                SenkoPingMethodName([_settings objectForKey:@"ping_method"])];
+            break;
         case SenkoRowTheme:
             cell.detailTextLabel.text = SenkoThemeDisplayName(SenkoThemeCurrentId());
             break;
@@ -542,6 +559,7 @@ static NSString *SenkoTextSettingKey(SenkoSettingsRow row) {
             break;
     }
     BOOL inert = !daemon && (row == SenkoRowAttempts || row == SenkoRowSubRefresh ||
+                             row == SenkoRowPing ||
                              row == SenkoRowDNS || row == SenkoRowDNSPort ||
                              row == SenkoRowSocksPort);
     if (!inert) {
@@ -666,6 +684,18 @@ static NSString *SenkoTextSettingKey(SenkoSettingsRow row) {
         if (pick < 0 || pick >= (NSInteger)(sizeof hours / sizeof hours[0])) return;
         [self applySetting:@"sub_refresh_hours"
                      value:[NSString stringWithUTF8String:hours[pick]]];
+    });
+}
+
+- (void)showPingMenu {
+    NSArray *labels = [NSArray arrayWithObjects:@"Proxy GET", @"Proxy HEAD", @"TCP", nil];
+    SenkoDialogMenu(SenkoLocalizedText(@"Ping method"),
+                    SenkoLocalizedText(@"Proxy methods send a request through each server. TCP only times the connection to its port."),
+                    labels, ^(NSInteger pick) {
+        if (pick < 0 || pick >= (NSInteger)(sizeof kSenkoPingValues / sizeof kSenkoPingValues[0]))
+            return;
+        [self applySetting:@"ping_method"
+                     value:[NSString stringWithUTF8String:kSenkoPingValues[pick]]];
     });
 }
 
@@ -813,6 +843,9 @@ static NSString *SenkoTextSettingKey(SenkoSettingsRow row) {
             break;
         case SenkoRowSubRefresh:
             if (_settings) [self showRefreshMenu];
+            break;
+        case SenkoRowPing:
+            if (_settings) [self showPingMenu];
             break;
         case SenkoRowDNS:
         case SenkoRowDNSPort:
