@@ -1,5 +1,6 @@
 #import "material.h"
 #import "ui_theme.h"
+#import "toggle.h"
 
 #include <math.h>
 
@@ -355,7 +356,7 @@ static UIColor *RippleColor(UIView *host) {
 /* controls whose own drawing already shows the touch, and fields a ripple
    would only get in the way of */
 static BOOL RippleExcluded(UIView *view) {
-    return [view isKindOfClass:[UISwitch class]] ||
+    return [view isKindOfClass:[SenkoToggle class]] ||
            [view isKindOfClass:[UISegmentedControl class]] ||
            [view isKindOfClass:[UISlider class]] ||
            [view isKindOfClass:[UITextField class]] ||

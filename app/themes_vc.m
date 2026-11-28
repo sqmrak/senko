@@ -1,5 +1,6 @@
 #import "themes_vc.h"
 #import "ui_theme.h"
+#import "toggle.h"
 #import "meow.h"
 #import "app_common.h"
 #import "crash_report.h"
@@ -430,13 +431,13 @@ static BOOL SenkoThemeHasAccentChoice(void) {
     SenkoIos6SetAccent(button.tag - 9301);
 }
 
-- (void)meowSwitchChanged:(UISwitch *)sw {
+- (void)meowSwitchChanged:(SenkoToggle *)sw {
     SenkoMeowSetEnabled(sw.on);
     if (sw.on)
         SenkoMeowPlay();
 }
 
-- (void)ouchSwitchChanged:(UISwitch *)sw {
+- (void)ouchSwitchChanged:(SenkoToggle *)sw {
     SenkoOuchSetEnabled(sw.on);
     if (sw.on)
         SenkoOuchPlay();
@@ -566,7 +567,7 @@ static BOOL SenkoThemeHasAccentChoice(void) {
         cell.backgroundColor = kCellHi;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
         cell.accessoryType = UITableViewCellAccessoryNone;
-        UISwitch *sw = [[[UISwitch alloc] initWithFrame:CGRectZero] autorelease];
+        SenkoToggle *sw = [[[SenkoToggle alloc] initWithFrame:CGRectZero] autorelease];
         if (miside) {
             sw.on = SenkoOuchEnabled();
             [sw addTarget:self action:@selector(ouchSwitchChanged:)

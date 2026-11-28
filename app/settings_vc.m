@@ -5,6 +5,7 @@
 #include <string.h>
 #import "control_client.h"
 #import "ui_theme.h"
+#import "toggle.h"
 #import "themes_vc.h"
 #import "routing_vc.h"
 #import "dev_menu_vc.h"
@@ -36,17 +37,6 @@ static BOOL SenkoLooksLikeBackup(NSData *data) {
 
 static const CGFloat kSenkoSettingsRowHeight = 54.0f;
 
-static void SenkoSettingsStyleSwitch(UISwitch *sw) {
-    if (!sw) return;
-    if ([sw respondsToSelector:@selector(setOnTintColor:)])
-        sw.onTintColor = kAccentBlue;
-    if ([sw respondsToSelector:@selector(setTintColor:)])
-        ((void (*)(id, SEL, id))objc_msgSend)(
-            sw, @selector(setTintColor:), [kInkMuted colorWithAlphaComponent:0.65f]);
-    if ([sw respondsToSelector:@selector(setThumbTintColor:)])
-        ((void (*)(id, SEL, id))objc_msgSend)(
-            sw, @selector(setThumbTintColor:), [UIColor whiteColor]);
-}
 
 typedef enum {
     SenkoRowAutoConnect = 0,
@@ -459,11 +449,10 @@ static NSString *SenkoTextSettingKey(SenkoSettingsRow row) {
     }
 }
 
-- (UISwitch *)switchOn:(BOOL)on enabled:(BOOL)enabled action:(SEL)action {
-    UISwitch *toggle = [[[UISwitch alloc] initWithFrame:CGRectZero] autorelease];
+- (SenkoToggle *)switchOn:(BOOL)on enabled:(BOOL)enabled action:(SEL)action {
+    SenkoToggle *toggle = [[[SenkoToggle alloc] initWithFrame:CGRectZero] autorelease];
     toggle.on = on;
     toggle.enabled = enabled;
-    SenkoSettingsStyleSwitch(toggle);
     [toggle addTarget:self action:action forControlEvents:UIControlEventValueChanged];
     return toggle;
 }
@@ -597,7 +586,7 @@ static NSString *SenkoTextSettingKey(SenkoSettingsRow row) {
 
 /* reloading on the reply replaced the switch mid-slide, so it jumped late.
    keep it and slide back only if the daemon refused */
-- (void)applySwitch:(UISwitch *)sw key:(NSString *)key {
+- (void)applySwitch:(SenkoToggle *)sw key:(NSString *)key {
     NSString *value = sw.on ? @"1" : @"0";
     if (!_settings) {
         [sw setOn:!sw.on animated:YES];
@@ -614,25 +603,25 @@ static NSString *SenkoTextSettingKey(SenkoSettingsRow row) {
     }];
 }
 
-- (void)autoConnectChanged:(UISwitch *)sw {
+- (void)autoConnectChanged:(SenkoToggle *)sw {
     [self applySwitch:sw key:@"auto_connect"];
 }
 
 /* quick connect is the app's own choice of what the button dials, so it lives
    in the app defaults the server list reads, not in the daemon */
-- (void)quickConnectChanged:(UISwitch *)sw {
+- (void)quickConnectChanged:(SenkoToggle *)sw {
     SenkoSetAutoServerEnabled(sw.on);
 }
 
-- (void)snowChanged:(UISwitch *)sw {
+- (void)snowChanged:(SenkoToggle *)sw {
     SenkoSetSnowEnabled(sw.on);
 }
 
-- (void)autoReconnectChanged:(UISwitch *)sw {
+- (void)autoReconnectChanged:(SenkoToggle *)sw {
     [self applySwitch:sw key:@"auto_reconnect"];
 }
 
-- (void)failoverChanged:(UISwitch *)sw {
+- (void)failoverChanged:(SenkoToggle *)sw {
     [self applySwitch:sw key:@"failover"];
 }
 

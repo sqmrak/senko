@@ -2,6 +2,7 @@
 
 #import "control_client.h"
 #import "ui_theme.h"
+#import "toggle.h"
 #import "app_common.h"
 #import "crash_report.h"
 #include "../common/senko_paths.h"
@@ -88,7 +89,7 @@ static NSString *BlockTitle(NSString *value) {
 }
 
 /* reloading here replaced the switch mid-slide, so it jumped on the reply */
-- (void)applySwitch:(UISwitch *)sw key:(NSString *)key {
+- (void)applySwitch:(SenkoToggle *)sw key:(NSString *)key {
     NSString *value = sw.on ? @"1" : @"0";
     if (!_settings) {
         [sw setOn:!sw.on animated:YES];
@@ -135,7 +136,7 @@ static NSString *BlockTitle(NSString *value) {
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
     NSInteger rows = [self tableView:tv numberOfRowsInSection:ip.section];
     UITableViewCell *cell = [self devCellForTable:tv indexPath:ip rows:rows];
-    UISwitch *toggle = nil;
+    SenkoToggle *toggle = nil;
 
     if (ip.section == 0) {
         cell.textLabel.text = SenkoLocalizedText(@"Backend");
@@ -148,7 +149,7 @@ static NSString *BlockTitle(NSString *value) {
     if (ip.section == 1) {
         if (ip.row == 0) {
             cell.textLabel.text = SenkoLocalizedText(@"SOCKS on 0.0.0.0");
-            toggle = [[[UISwitch alloc] initWithFrame:CGRectZero] autorelease];
+            toggle = [[[SenkoToggle alloc] initWithFrame:CGRectZero] autorelease];
             toggle.on = [self flag:@"socks_public"];
             [toggle addTarget:self action:@selector(socksPublicChanged:)
              forControlEvents:UIControlEventValueChanged];
@@ -165,7 +166,7 @@ static NSString *BlockTitle(NSString *value) {
     } else if (ip.section == 2) {
         if (ip.row == 0) {
             cell.textLabel.text = SenkoLocalizedText(@"Ignore device gating");
-            toggle = [[[UISwitch alloc] initWithFrame:CGRectZero] autorelease];
+            toggle = [[[SenkoToggle alloc] initWithFrame:CGRectZero] autorelease];
             toggle.on = [self flag:@"sub_ignore_gating"];
             [toggle addTarget:self action:@selector(gatingChanged:)
              forControlEvents:UIControlEventValueChanged];
@@ -177,13 +178,13 @@ static NSString *BlockTitle(NSString *value) {
     } else {
         if (ip.row == 0) {
             cell.textLabel.text = SenkoLocalizedText(@"Session trace");
-            toggle = [[[UISwitch alloc] initWithFrame:CGRectZero] autorelease];
+            toggle = [[[SenkoToggle alloc] initWithFrame:CGRectZero] autorelease];
             toggle.on = [self flag:@"trace"];
             [toggle addTarget:self action:@selector(traceChanged:)
              forControlEvents:UIControlEventValueChanged];
         } else if (ip.row == 1) {
             cell.textLabel.text = SenkoLocalizedText(@"FPS overlay");
-            UISwitch *fps = [[[UISwitch alloc] initWithFrame:CGRectZero] autorelease];
+            SenkoToggle *fps = [[[SenkoToggle alloc] initWithFrame:CGRectZero] autorelease];
             fps.on = SenkoFPSOverlayEnabled();
             [fps addTarget:self action:@selector(fpsChanged:)
           forControlEvents:UIControlEventValueChanged];
@@ -203,19 +204,19 @@ static NSString *BlockTitle(NSString *value) {
     return cell;
 }
 
-- (void)socksPublicChanged:(UISwitch *)sw {
+- (void)socksPublicChanged:(SenkoToggle *)sw {
     [self applySwitch:sw key:@"socks_public"];
 }
 
-- (void)gatingChanged:(UISwitch *)sw {
+- (void)gatingChanged:(SenkoToggle *)sw {
     [self applySwitch:sw key:@"sub_ignore_gating"];
 }
 
-- (void)traceChanged:(UISwitch *)sw {
+- (void)traceChanged:(SenkoToggle *)sw {
     [self applySwitch:sw key:@"trace"];
 }
 
-- (void)fpsChanged:(UISwitch *)sw {
+- (void)fpsChanged:(SenkoToggle *)sw {
     SenkoFPSOverlaySetEnabled(sw.on);
 }
 

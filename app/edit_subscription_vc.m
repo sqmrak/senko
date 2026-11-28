@@ -10,6 +10,7 @@
 #import "control_client.h"
 #import "qr_scan.h"
 #import "ui_theme.h"
+#import "toggle.h"
 #import "boykisser_field.h"
 #import "bubble_field.h"
 #import "themes_vc.h"
@@ -110,7 +111,7 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
     UIView *_plate;
     UITextField *_nameField;
     UITextField *_urlField;
-    UISwitch *_hwidSwitch;
+    SenkoToggle *_hwidSwitch;
     UILabel *_sectionLbl;
     UIView *_nameLine;
     UIView *_urlLine;
@@ -198,7 +199,7 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
     label.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [parent addSubview:label];
 
-    _hwidSwitch = [[UISwitch alloc] initWithFrame:CGRectZero];
+    _hwidSwitch = [[SenkoToggle alloc] initWithFrame:CGRectZero];
     CGRect f = _hwidSwitch.frame;
     f.origin.x = w - f.size.width - 20;
     f.origin.y = y + 14;
@@ -355,7 +356,7 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
     [self layoutEditForm];
 }
 
-- (void)hwidChanged:(UISwitch *)sender {
+- (void)hwidChanged:(SenkoToggle *)sender {
     BOOL compatible = YES;
     NSString *header = SenkoHeaderWithHWID(_headerField.text, sender.on, &compatible);
     if (!compatible) {
