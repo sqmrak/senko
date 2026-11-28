@@ -156,6 +156,7 @@ files = [
   "app/meow.m",
   "app/material.m",
   "app/toggle.m",
+  "app/splash.m",
   "daemon/core/b64.c",
   "daemon/core/control.c",
   "daemon/core/amnezia_bundle.c",

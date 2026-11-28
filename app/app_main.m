@@ -19,6 +19,7 @@
 #import "app_common.h"
 #import "crash_report.h"
 #import "emoji_text.h"
+#import "splash.h"
 #include "../common/senko_paths.h"
 
 @interface UIViewController (SenkoRotation)
@@ -302,6 +303,8 @@ NSString *SenkoFormatRate(double bytesPerSecond) {
                                  forKey:SENKO_SERVER_SORT_KEY]];
     SenkoCrashStage("window");
     UIWindow *w = [[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
+/* the window shows between the launch image and the first frame of the main screen */
+    w.backgroundColor = [SenkoSplashView launchColor];
     SenkoCrashStage("palette");
     InitPalette();
     [[NSNotificationCenter defaultCenter] addObserver:self
@@ -324,6 +327,7 @@ NSString *SenkoFormatRate(double bytesPerSecond) {
     }];
     [_window makeKeyAndVisible];
     [self applyThemeAppearance:nil];
+    [SenkoSplashView presentOverWindow:_window];
     [CATransaction commit];
 /* the overlay is a device setting, so it comes back on the next launch. it is
    put up after the main window so it stays above it */
