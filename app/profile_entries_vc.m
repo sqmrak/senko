@@ -112,12 +112,12 @@
 
 - (CGFloat)tableView:(UITableView *)tv heightForFooterInSection:(NSInteger)s {
     (void)s;
-    return SenkoCaptionHeight([self footerText], [UIFont systemFontOfSize:12.0f], tv);
+    return SenkoCaptionHeight([self footerText], SenkoFontText(12.0f, NO), tv);
 }
 
 - (UIView *)tableView:(UITableView *)tv viewForFooterInSection:(NSInteger)s {
     (void)s;
-    return SenkoCaptionView([self footerText], [UIFont systemFontOfSize:12.0f], tv);
+    return SenkoCaptionView([self footerText], SenkoFontText(12.0f, NO), tv);
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
@@ -133,13 +133,13 @@
     cell.contentView.backgroundColor = [UIColor clearColor];
     cell.textLabel.backgroundColor = [UIColor clearColor];
     cell.detailTextLabel.backgroundColor = [UIColor clearColor];
-    cell.textLabel.font = [UIFont systemFontOfSize:15.0f];
+    cell.textLabel.font = SenkoFontText(15.0f, NO);
     cell.textLabel.textColor = e->supported ? kInk : kInkMuted;
     cell.textLabel.shadowColor = nil;
     /* a name clipped in the middle is a name nobody can read back */
     cell.textLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     cell.textLabel.text = e->entry;
-    cell.detailTextLabel.font = [UIFont systemFontOfSize:12.0f];
+    cell.detailTextLabel.font = SenkoFontText(12.0f, NO);
     cell.detailTextLabel.shadowColor = nil;
     cell.detailTextLabel.textColor = e->supported ? SenkoActionColor(e->action) : kInkMuted;
     cell.detailTextLabel.text = e->supported

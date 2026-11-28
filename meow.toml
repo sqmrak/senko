@@ -112,6 +112,7 @@ files = [
   "app/crash_report.m",
   "app/localization.m",
   "app/emoji_text.m",
+  "app/metro_home.m",
   "app/text/exteria_emoji.c",
   "app/text/exteria_emoji_data.c",
   "app/text/exteria_text_class.c",
@@ -186,6 +187,7 @@ files = [
   "app/theme/theme_miside.m",
   "app/theme/theme_aero.m",
   "app/theme/theme_android.m",
+  "app/theme/theme_metro.m",
 ]
 
 [target.lwip]
@@ -721,6 +723,44 @@ mode = "644"
 from = "app/text/UnifontUpper.otf"
 to = "var/jb/Applications/Senko.app/UnifontUpper.otf"
 mode = "644"
+
+[[deb.release.file]]
+from = "app/fonts/selawkl.ttf"
+to = "var/jb/Applications/Senko.app/selawkl.ttf"
+mode = "644"
+
+[[deb.release.file]]
+from = "app/fonts/selawk.ttf"
+to = "var/jb/Applications/Senko.app/selawk.ttf"
+mode = "644"
+
+[[deb.release.file]]
+from = "app/fonts/selawksl.ttf"
+to = "var/jb/Applications/Senko.app/selawksl.ttf"
+mode = "644"
+
+[[deb.release.file]]
+from = "app/fonts/selawksb.ttf"
+to = "var/jb/Applications/Senko.app/selawksb.ttf"
+mode = "644"
+
+[[deb.release.file]]
+from = "app/fonts/OFL.txt"
+to = "var/jb/usr/share/doc/senko/selawik-LICENSE"
+
+[[deb.release.file]]
+from = "app/fonts/Poppins-Bold.ttf"
+to = "var/jb/Applications/Senko.app/Poppins-Bold.ttf"
+mode = "644"
+
+[[deb.release.file]]
+from = "app/fonts/Poppins-Medium.ttf"
+to = "var/jb/Applications/Senko.app/Poppins-Medium.ttf"
+mode = "644"
+
+[[deb.release.file]]
+from = "app/fonts/OFL-Poppins.txt"
+to = "var/jb/usr/share/doc/senko/poppins-LICENSE"
 
 [[deb.release.file]]
 from = "build/fat/senko"

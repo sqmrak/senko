@@ -204,7 +204,7 @@
     _titleLbl = [[[UILabel alloc] initWithFrame:CGRectMake(pad, top, w, 28)] autorelease];
     _titleLbl.backgroundColor = [UIColor clearColor];
     _titleLbl.textAlignment = NSTextAlignmentCenter;
-    _titleLbl.font = [UIFont boldSystemFontOfSize:20];
+    _titleLbl.font = SenkoFontText(20, YES);
     _titleLbl.lineBreakMode = NSLineBreakByClipping;
     _titleLbl.adjustsFontSizeToFitWidth = YES;
     _titleLbl.minimumFontSize = 12.0f;
@@ -217,7 +217,7 @@
     _pkgLbl = [[[UILabel alloc] initWithFrame:CGRectMake(pad, top + 32, w, 22)] autorelease];
     _pkgLbl.backgroundColor = [UIColor clearColor];
     _pkgLbl.textAlignment = NSTextAlignmentCenter;
-    _pkgLbl.font = [UIFont systemFontOfSize:15];
+    _pkgLbl.font = SenkoFontText(15, NO);
     _pkgLbl.lineBreakMode = NSLineBreakByClipping;
     _pkgLbl.adjustsFontSizeToFitWidth = YES;
     _pkgLbl.minimumFontSize = 10.0f;
@@ -247,7 +247,7 @@
     _statusLbl = [[[UILabel alloc] initWithFrame:CGRectMake(14, 40, w - 28, 20)] autorelease];
     _statusLbl.backgroundColor = [UIColor clearColor];
     _statusLbl.textAlignment = NSTextAlignmentCenter;
-    _statusLbl.font = [UIFont boldSystemFontOfSize:13];
+    _statusLbl.font = SenkoFontText(13, YES);
     _statusLbl.lineBreakMode = NSLineBreakByClipping;
     _statusLbl.adjustsFontSizeToFitWidth = YES;
     _statusLbl.minimumFontSize = 9.0f;
@@ -278,7 +278,7 @@
     _log.backgroundColor = [UIColor clearColor];
     _log.textColor = [UIColor colorWithRed:0.55 green:0.95 blue:0.55 alpha:1];
     _log.font = [UIFont fontWithName:@"Courier" size:12];
-    if (!_log.font) _log.font = [UIFont systemFontOfSize:12];
+    if (!_log.font) _log.font = SenkoFontText(12, NO);
     _log.text = @"";
     [_logPlate addSubview:_log];
 

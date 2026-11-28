@@ -174,7 +174,7 @@ static const CGFloat kSenkoAutoHeaderHeight = 78.0f;
     [closeButton setImage:SenkoIconClose(20.0f, kInk) forState:UIControlStateNormal];
     [addButton setImage:SenkoPlusIcon(22.0f, kInk) forState:UIControlStateNormal];
     [subscriptionButton setTitle:@"•••" forState:UIControlStateNormal];
-    subscriptionButton.titleLabel.font = [UIFont boldSystemFontOfSize:18.0f];
+    subscriptionButton.titleLabel.font = SenkoFontText(18.0f, YES);
     [subscriptionButton setTitleColor:kInk forState:UIControlStateNormal];
     SenkoStyleHomePlate(searchPlate, searchPlate.bounds.size.height > 1.0f
                         ? searchPlate.bounds.size.height * 0.5f : 20.0f, nil);

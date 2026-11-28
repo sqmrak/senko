@@ -3,6 +3,7 @@
 #import "app_common.h"
 #import "server_cell.h"
 #import "material.h"
+#import "metro_home.h"
 
 #include <math.h>
 
@@ -724,6 +725,8 @@ static UILabel *SenkoHomeLabel(UIView *host, NSTextAlignment alignment) {
 
 CGFloat SenkoHomePlateRadius(void) {
     CGFloat r = SenkoThemeCardRadius();
+/* metro tiles stay square, the 14 point floor is for the rounded themes */
+    if (SenkoThemeIsMetro()) return r;
     return r < 14.0f ? 14.0f : r;
 }
 
@@ -785,6 +788,14 @@ static void SenkoHomeLayoutCard(SenkoHomeView *v, BOOL isFlag);
         protocolLine = SenkoHomeLabel(self, NSTextAlignmentLeft);
         protocolLine.lineBreakMode = NSLineBreakByTruncatingTail;
 
+        metro = [[[SenkoMetroHome alloc] initWithFrame:CGRectZero] autorelease];
+        [self addSubview:metro];
+        [metro->connect addTarget:self action:@selector(metroConnect) forControlEvents:UIControlEventTouchUpInside];
+        [metro->toggle addTarget:self action:@selector(metroConnect) forControlEvents:UIControlEventValueChanged];
+        [metro->server addTarget:self action:@selector(metroServer) forControlEvents:UIControlEventTouchUpInside];
+        [metro->statistics addTarget:self action:@selector(metroStats) forControlEvents:UIControlEventTouchUpInside];
+        [metro->settings addTarget:self action:@selector(metroSettings) forControlEvents:UIControlEventTouchUpInside];
+
         [self relocalize];
         [self applyTheme];
     }
@@ -845,9 +856,34 @@ static void SenkoHomeLayoutCard(SenkoHomeView *v, BOOL isFlag);
 - (void)relocalize {
     gear.accessibilityLabel = SenkoLocalizedText(@"Settings");
     stats.accessibilityLabel = SenkoLocalizedText(@"Statistics");
+    [metro relocalize];
+}
+
+- (void)metroConnect {
+    if (power.enabled) [power sendActionsForControlEvents:UIControlEventTouchUpInside];
+    else [metro->toggle setOn:[state.text isEqualToString:SenkoLocalizedText(@"Connected")] animated:NO];
+}
+- (void)metroServer { [serverCard sendActionsForControlEvents:UIControlEventTouchUpInside]; }
+- (void)metroStats { [stats sendActionsForControlEvents:UIControlEventTouchUpInside]; }
+- (void)metroSettings { [gear sendActionsForControlEvents:UIControlEventTouchUpInside]; }
+
+- (void)setMetroState:(NSString *)key {
+    metro->status.text = state.text;
+    metro->message.text = detail.text;
+    metro->connect.enabled = power.enabled;
+    metro->toggle.enabled = power.enabled;
+    [metro->toggle setOn:[key isEqualToString:@"connected"] animated:NO];
 }
 
 - (void)applyTheme {
+    BOOL isMetro = SenkoThemeIsMetro();
+    for (UIView *view in [NSArray arrayWithObjects:gear, stats, wordmark, tagline, power, state, detail, serverCard, nil]) view.hidden = isMetro;
+    protocolLine.hidden = isMetro || ![protocolLine.text length];
+    protocolDot.hidden = protocolLine.hidden;
+    metro.hidden = !isMetro;
+    [metro applyTheme];
+    metro->status.text = state.text;
+    metro->message.text = detail.text;
     CGFloat radius = SenkoHomePlateRadius();
     SenkoStyleHomePlate(gear, 12.0f, nil);
     SenkoStyleHomePlate(stats, 12.0f, nil);
@@ -878,6 +914,7 @@ static void SenkoHomeLayoutCard(SenkoHomeView *v, BOOL isFlag);
     _serverIconIsFlag = isFlag;
     serverTitle.text = title;
     serverSubtitle.text = subtitle;
+    metro->serverValue.text = title;
     serverIcon.image = icon;
     serverIcon.contentMode = isFlag ? UIViewContentModeScaleToFill
                                     : UIViewContentModeCenter;
@@ -886,7 +923,7 @@ static void SenkoHomeLayoutCard(SenkoHomeView *v, BOOL isFlag);
 
 - (void)setProtocolLine:(NSString *)text {
     protocolLine.text = text;
-    protocolLine.hidden = ![text length];
+    protocolLine.hidden = SenkoThemeIsMetro() || ![text length];
     protocolDot.hidden = protocolLine.hidden;
 }
 
@@ -966,6 +1003,10 @@ static void SenkoHomeLayoutCard(SenkoHomeView *v, BOOL isFlag) {
     BOOL pad = SenkoHomeIsPad();
     UIEdgeInsets safe = SenkoSafeAreaInsets(self);
     CGFloat top = MAX(safe.top, GetTopOffset());
+    if (SenkoThemeIsMetro()) {
+        metro.frame = CGRectMake(safe.left, top, MAX(0, W - safe.left - safe.right), MAX(0, H - top - safe.bottom));
+        return;
+    }
     CGFloat bottom = safe.bottom + (pad ? 28.0f : 14.0f);
     CGFloat margin = pad ? 28.0f : (W <= 320.0f ? 14.0f : 18.0f);
     CGFloat x0 = safe.left + margin;

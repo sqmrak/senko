@@ -1304,6 +1304,7 @@ static BOOL SenkoServerMatchesQuery(SenkoServer *sv, NSString *shown, NSString *
 - (void)setToggleBusy:(BOOL)busy {
     _busy = busy;
     _connectBtn.enabled = !busy;
+    [_home setMetroState:[self backgroundStatusKey]];
     [self applyServerListLock];
 }
 
@@ -1810,7 +1811,7 @@ static BOOL SenkoServerMatchesQuery(SenkoServer *sv, NSString *shown, NSString *
         more.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
         more.contentVerticalAlignment = UIControlContentVerticalAlignmentCenter;
         [more setTitle:@"•••" forState:UIControlStateNormal];
-        more.titleLabel.font = [UIFont boldSystemFontOfSize:compact ? 14.0f : 16.0f];
+        more.titleLabel.font = SenkoFontText(compact ? 14.0f : 16.0f, YES);
         SenkoStyleSectionGlyph(more);
         [more setTitleColor:iconTint forState:UIControlStateNormal];
         [more setTitleColor:[iconTint colorWithAlphaComponent:0.55f]
@@ -2302,7 +2303,7 @@ static BOOL SenkoServerMatchesQuery(SenkoServer *sv, NSString *shown, NSString *
         label = [[[UILabel alloc] initWithFrame:CGRectZero] autorelease];
         label.tag = 88602;
         label.textColor = [UIColor whiteColor];
-        label.font = [UIFont boldSystemFontOfSize:14.0f];
+        label.font = SenkoFontText(14.0f, YES);
         label.textAlignment = NSTextAlignmentCenter;
         label.numberOfLines = 2;
         label.backgroundColor = [UIColor clearColor];

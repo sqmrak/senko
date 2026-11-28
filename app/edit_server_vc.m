@@ -109,7 +109,7 @@
 - (UILabel *)makeLabel:(NSString *)title {
     UILabel *label = [[UILabel alloc] initWithFrame:CGRectZero];
     label.backgroundColor = [UIColor clearColor];
-    label.font = [UIFont boldSystemFontOfSize:11];
+    label.font = SenkoFontText(11, YES);
     SenkoStyleMutedLabel(label);
     label.text = title;
     return label;
@@ -117,7 +117,7 @@
 
 - (UITextField *)makeField {
     UITextField *field = [[UITextField alloc] initWithFrame:CGRectZero];
-    field.font = [UIFont systemFontOfSize:15];
+    field.font = SenkoFontText(15, NO);
     field.autocorrectionType = UITextAutocorrectionTypeNo;
     field.autocapitalizationType = UITextAutocapitalizationTypeNone;
     field.clearButtonMode = UITextFieldViewModeWhileEditing;

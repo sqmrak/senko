@@ -183,7 +183,7 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
 - (UILabel *)labelWithFrame:(CGRect)frame text:(NSString *)text color:(UIColor *)color size:(CGFloat)size bold:(BOOL)bold {
     UILabel *l = [[[UILabel alloc] initWithFrame:frame] autorelease];
     l.backgroundColor = [UIColor clearColor];
-    l.font = bold ? [UIFont boldSystemFontOfSize:size] : [UIFont systemFontOfSize:size];
+    l.font = bold ? SenkoFontText(size, YES) : SenkoFontText(size, NO);
     if (color == kInkMuted) SenkoStyleMutedLabel(l);
     else if (color == kAccentBlue) SenkoStyleAccentLabel(l);
     else { l.textColor = color; SenkoStyleInkLabel(l); l.textColor = color; }
@@ -237,7 +237,7 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
     _nameField.frame = CGRectMake(18, 125, fieldW, 42);
     _nameLine.frame = CGRectMake(0, 179, contentW, 1);
     _urlField.frame = CGRectMake(18, 197, fieldW, 42);
-    _urlField.font = [UIFont systemFontOfSize:widePad ? 17.0f : 15.0f];
+    _urlField.font = SenkoFontText(widePad ? 17.0f : 15.0f, NO);
     _urlLine.frame = CGRectMake(0, 251, contentW, 1);
     _headerField.frame = CGRectMake(18, 267, fieldW, 48);
     _headerLine.frame = CGRectMake(0, 337, contentW, 1);
@@ -291,7 +291,7 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
     _nameField = [[UITextField alloc] initWithFrame:CGRectMake(18, 125, contentW - 36, 42)];
     _nameField.backgroundColor = [UIColor clearColor];
     _nameField.textColor = kInk;
-    _nameField.font = [UIFont boldSystemFontOfSize:21];
+    _nameField.font = SenkoFontText(21, YES);
     _nameField.placeholder = @"Name";
     _nameField.text = _name;
     _nameField.delegate = self;
@@ -308,7 +308,7 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
     _urlField = [[UITextField alloc] initWithFrame:CGRectMake(18, 197, contentW - 36, 42)];
     _urlField.backgroundColor = [UIColor clearColor];
     _urlField.textColor = kInk;
-    _urlField.font = [UIFont systemFontOfSize:15];
+    _urlField.font = SenkoFontText(15, NO);
     _urlField.placeholder = SenkoLocalizedText(@"Subscription URL");
     _urlField.text = _url;
     _urlField.delegate = self;
@@ -328,7 +328,7 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
     _headerField = [[UITextField alloc] initWithFrame:CGRectMake(18, 267, contentW - 36, 48)];
     _headerField.backgroundColor = [UIColor clearColor];
     _headerField.textColor = kInk;
-    _headerField.font = [UIFont systemFontOfSize:15];
+    _headerField.font = SenkoFontText(15, NO);
     _headerField.placeholder = SenkoLocalizedText(@"Header: value");
     _headerField.text = _header;
     _headerField.delegate = self;

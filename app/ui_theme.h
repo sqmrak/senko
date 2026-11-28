@@ -76,6 +76,8 @@ BOOL SenkoThemeIsFrutigeraero(void);
 /* 1 for senko-material: flat surfaces, elevation shadows, touch ripples and a
    circular progress ring on the power button (see material.h) */
 BOOL SenkoThemeIsMaterial(void);
+/* 1 for senko-metro: flat tiles and segoe-style type (see SenkoFontTitle) */
+BOOL SenkoThemeIsMetro(void);
 /* card corner; larger on ios16 */
 CGFloat SenkoThemeCardRadius(void);
 /* frost subview on host */
@@ -95,6 +97,9 @@ void SenkoApplyBackgroundGradientForState(CAGradientLayer *g, NSString *state, B
 /* light title / body fonts for modern themes */
 UIFont *SenkoFontTitle(CGFloat size);
 UIFont *SenkoFontBody(CGFloat size, BOOL semibold);
+/* the plain system or bold system face every screen used to ask for directly;
+   only senko-metro answers with its own face, so no other theme changes */
+UIFont *SenkoFontText(CGFloat size, BOOL bold);
 /* geometric bold wordmark face, closest available to rubik bold */
 UIFont *SenkoFontDisplay(CGFloat size);
 /* rendered width of one line, so a control can size itself to its own text */

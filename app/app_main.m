@@ -172,7 +172,7 @@ NSString *SenkoMaskSecret(NSString *value) {
     _label = [[UILabel alloc] initWithFrame:_window.bounds];
     _label.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55f];
     _label.textColor = [UIColor colorWithRed:0.4f green:1.0f blue:0.5f alpha:1.0f];
-    _label.font = [UIFont boldSystemFontOfSize:11.0f];
+    _label.font = SenkoFontText(11.0f, YES);
     _label.textAlignment = NSTextAlignmentRight;
     _label.text = @" -- fps ";
     [_window addSubview:_label];

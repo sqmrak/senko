@@ -460,6 +460,10 @@ BOOL SenkoThemeIsMaterial(void) {
     return (gCaps & SenkoThemeCapMaterial) != 0;
 }
 
+BOOL SenkoThemeIsMetro(void) {
+    return (gCaps & SenkoThemeCapMetro) != 0;
+}
+
 BOOL SenkoThemeAllowsDark(void) {
     return (gCaps & (SenkoThemeCapLightOnly | SenkoThemeCapDarkOnly)) == 0;
 }

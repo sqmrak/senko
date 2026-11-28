@@ -243,7 +243,7 @@ static BOOL SenkoThemeHasAccentChoice(void) {
     NSString *blurb = SenkoLocalizedText(SenkoThemeBlurb(tid));
     CGFloat width = tv.bounds.size.width - 76.0f;
     if (width < 160.0f) width = 160.0f;
-    CGSize size = SenkoTextSize(blurb, [UIFont systemFontOfSize:12.0f], width);
+    CGSize size = SenkoTextSize(blurb, SenkoFontText(12.0f, NO), width);
     if (size.height > 120.0f) size.height = 120.0f;
     return MAX(52.0f, 22.0f + size.height + 18.0f);
 }
@@ -461,7 +461,7 @@ static BOOL SenkoThemeHasAccentChoice(void) {
     wrap.backgroundColor = [UIColor clearColor];
     UILabel *lab = [[[UILabel alloc] initWithFrame:CGRectMake(16, 8, w - 32, 18)] autorelease];
     lab.backgroundColor = [UIColor clearColor];
-    lab.font = [UIFont boldSystemFontOfSize:13];
+    lab.font = SenkoFontText(13, YES);
     if (s == 0) lab.text = SenkoLocalizedText(@"Style");
     else if (s == 1) lab.text = SenkoLocalizedText(@"Appearance");
     else if (SenkoThemeHasAccentChoice()) lab.text = SenkoLocalizedText(@"Accent");
@@ -487,7 +487,7 @@ static BOOL SenkoThemeHasAccentChoice(void) {
         lab.backgroundColor = [UIColor clearColor];
         lab.numberOfLines = 0;
         lab.textAlignment = NSTextAlignmentCenter;
-        lab.font = [UIFont systemFontOfSize:12];
+        lab.font = SenkoFontText(12, NO);
         lab.text = SenkoLocalizedText(@"Dark / Light applies to the selected style. Choice is stored on device.");
         SenkoStyleMutedLabel(lab);
         lab.autoresizingMask = UIViewAutoresizingFlexibleWidth;
@@ -501,7 +501,7 @@ static BOOL SenkoThemeHasAccentChoice(void) {
         lab.backgroundColor = [UIColor clearColor];
         lab.numberOfLines = 0;
         lab.textAlignment = NSTextAlignmentCenter;
-        lab.font = [UIFont systemFontOfSize:12];
+        lab.font = SenkoFontText(12, NO);
         lab.text = SenkoLocalizedText(SenkoThemeIsMiside()
             ? @"Play a short ouch on every button tap."
             : @"Play a short meow on every button tap.");

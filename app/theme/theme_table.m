@@ -15,6 +15,7 @@ extern const SenkoThemeDef kSenkoThemeAero;
 extern const SenkoThemeDef kSenkoThemeMaterialYou;
 extern const SenkoThemeDef kSenkoThemeMaterial5;
 extern const SenkoThemeDef kSenkoThemeHolo;
+extern const SenkoThemeDef kSenkoThemeMetro;
 
 static const SenkoThemeDef *const kTable[] = {
     &kSenkoThemeIos6,
@@ -27,6 +28,7 @@ static const SenkoThemeDef *const kTable[] = {
     &kSenkoThemeMaterialYou,
     &kSenkoThemeMaterial5,
     &kSenkoThemeHolo,
+    &kSenkoThemeMetro,
 };
 
 /* user themes join the builtin families here, so lookup, grouping, search and

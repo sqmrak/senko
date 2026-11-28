@@ -102,7 +102,7 @@ static NSString * const kChannelNames[4] = { @"R", @"G", @"B", @"A" };
             initWithFrame:CGRectMake(16, top, 22, 28)] autorelease];
         tag.text = kChannelNames[i];
         tag.backgroundColor = [UIColor clearColor];
-        tag.font = [UIFont boldSystemFontOfSize:14.0f];
+        tag.font = SenkoFontText(14.0f, YES);
         SenkoStyleInkLabel(tag);
         [self.view addSubview:tag];
 
@@ -110,7 +110,7 @@ static NSString * const kChannelNames[4] = { @"R", @"G", @"B", @"A" };
             initWithFrame:CGRectMake(width - 60, top, 44, 28)] autorelease];
         _values[i].backgroundColor = [UIColor clearColor];
         _values[i].textAlignment = NSTextAlignmentRight;
-        _values[i].font = [UIFont systemFontOfSize:13.0f];
+        _values[i].font = SenkoFontText(13.0f, NO);
         _values[i].autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
         SenkoStyleMutedLabel(_values[i]);
         [self.view addSubview:_values[i]];
@@ -204,12 +204,12 @@ static NSString * const kChannelNames[4] = { @"R", @"G", @"B", @"A" };
     if ((self = [super initWithStyle:style reuseIdentifier:cid])) {
         _caption = [[UILabel alloc] initWithFrame:CGRectZero];
         _caption.backgroundColor = [UIColor clearColor];
-        _caption.font = [UIFont boldSystemFontOfSize:15.0f];
+        _caption.font = SenkoFontText(15.0f, YES);
         [self.contentView addSubview:_caption];
 
         _value = [[UILabel alloc] initWithFrame:CGRectZero];
         _value.backgroundColor = [UIColor clearColor];
-        _value.font = [UIFont systemFontOfSize:15.0f];
+        _value.font = SenkoFontText(15.0f, NO);
         _value.textAlignment = NSTextAlignmentRight;
         [self.contentView addSubview:_value];
 
@@ -389,7 +389,7 @@ enum { SecName = 0, SecStyle, SecVariant, SecColors, SecActions, SecCount };
     UILabel *lab = [[[UILabel alloc]
         initWithFrame:CGRectMake(16, 8, w - 32, 18)] autorelease];
     lab.backgroundColor = [UIColor clearColor];
-    lab.font = [UIFont boldSystemFontOfSize:13];
+    lab.font = SenkoFontText(13, YES);
     lab.text = title;
     SenkoStyleMutedLabel(lab);
     lab.autoresizingMask = UIViewAutoresizingFlexibleWidth;

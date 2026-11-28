@@ -261,13 +261,13 @@ typedef enum {
 
 - (CGFloat)tableView:(UITableView *)tv heightForFooterInSection:(NSInteger)s {
     NSString *text = [self footerForSection:s];
-    return text ? SenkoCaptionHeight(text, [UIFont systemFontOfSize:12.0f], tv) : 0.5f;
+    return text ? SenkoCaptionHeight(text, SenkoFontText(12.0f, NO), tv) : 0.5f;
 }
 
 - (UIView *)tableView:(UITableView *)tv viewForFooterInSection:(NSInteger)s {
     NSString *text = [self footerForSection:s];
     if (!text) return [[[UIView alloc] initWithFrame:CGRectZero] autorelease];
-    return SenkoCaptionView(text, [UIFont systemFontOfSize:12.0f], tv);
+    return SenkoCaptionView(text, SenkoFontText(12.0f, NO), tv);
 }
 
 - (void)tableView:(UITableView *)tv willDisplayCell:(UITableViewCell *)cell

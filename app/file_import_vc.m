@@ -167,8 +167,8 @@
     if (!cell) {
         cell = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle
                                        reuseIdentifier:cid] autorelease];
-        cell.textLabel.font = [UIFont boldSystemFontOfSize:15];
-        cell.detailTextLabel.font = [UIFont systemFontOfSize:11];
+        cell.textLabel.font = SenkoFontText(15, YES);
+        cell.detailTextLabel.font = SenkoFontText(11, NO);
     }
     cell.textLabel.numberOfLines = 2;
     cell.textLabel.lineBreakMode = NSLineBreakByWordWrapping;

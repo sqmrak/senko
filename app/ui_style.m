@@ -79,7 +79,29 @@ static UIFont *SenkoSFSemibold(CGFloat size) {
     return [UIFont boldSystemFontOfSize:size];
 }
 
+/* metro asks for segoe wp, then segoe ui, in case the device carries either;
+   neither ships with ios, so the bundled selawik (ofl, segoe ui metrics) is
+   the face that normally answers. nil sends the caller to its usual font */
+typedef enum { MetroLight, MetroRegular, MetroSemibold } MetroWeight;
+
+static UIFont *MetroFace(CGFloat size, MetroWeight weight) {
+    static NSString * const kLight[]    = { @"SegoeWP-Light", @"SegoeUI-Light", @"Selawik-Light" };
+    static NSString * const kRegular[]  = { @"SegoeWP", @"SegoeUI", @"Selawik-Regular" };
+    static NSString * const kSemibold[] = { @"SegoeWP-Semibold", @"SegoeUI-Semibold", @"Selawik-Semibold" };
+    NSString * const *names = weight == MetroLight ? kLight :
+                              weight == MetroSemibold ? kSemibold : kRegular;
+    for (int i = 0; i < 3; ++i) {
+        UIFont *f = [UIFont fontWithName:names[i] size:size];
+        if (f) return f;
+    }
+    return nil;
+}
+
 UIFont *SenkoFontTitle(CGFloat size) {
+    if (SenkoThemeIsMetro()) {
+        UIFont *f = MetroFace(size, MetroLight);
+        if (f) return f;
+    }
     if (SenkoThemeIsIos26())
         return SenkoSFBold(size);
     if (SenkoThemeIsMaterial()) {
@@ -95,7 +117,19 @@ UIFont *SenkoFontTitle(CGFloat size) {
     return medium ? medium : [UIFont boldSystemFontOfSize:size];
 }
 
+UIFont *SenkoFontText(CGFloat size, BOOL bold) {
+    if (SenkoThemeIsMetro()) {
+        UIFont *f = MetroFace(size, bold ? MetroSemibold : MetroRegular);
+        if (f) return f;
+    }
+    return bold ? [UIFont boldSystemFontOfSize:size] : [UIFont systemFontOfSize:size];
+}
+
 UIFont *SenkoFontBody(CGFloat size, BOOL semibold) {
+    if (SenkoThemeIsMetro()) {
+        UIFont *f = MetroFace(size, semibold ? MetroSemibold : MetroRegular);
+        if (f) return f;
+    }
     if (SenkoThemeIsIos26())
         return semibold ? SenkoSFBold(size) : SenkoSFSemibold(size);
     if (semibold) {
@@ -795,10 +829,10 @@ void SenkoStyleGlassSegmented(UISegmentedControl *seg) {
     if ([seg respondsToSelector:@selector(setTitleTextAttributes:forState:)]) {
         NSDictionary *titleN = [NSDictionary dictionaryWithObjectsAndKeys:
                                 kInk, UITextAttributeTextColor,
-                                [UIFont boldSystemFontOfSize:13], UITextAttributeFont, nil];
+                                SenkoFontText(13, YES), UITextAttributeFont, nil];
         NSDictionary *titleS = [NSDictionary dictionaryWithObjectsAndKeys:
                                 [UIColor whiteColor], UITextAttributeTextColor,
-                                [UIFont boldSystemFontOfSize:13], UITextAttributeFont, nil];
+                                SenkoFontText(13, YES), UITextAttributeFont, nil];
         [seg setTitleTextAttributes:titleN forState:UIControlStateNormal];
         [seg setTitleTextAttributes:titleS forState:UIControlStateSelected];
     }
@@ -853,7 +887,7 @@ void SetStatusDefault(UILabel *label, NSString *text) {
     if (SenkoThemeIsIos26() || SenkoThemeIsIos16())
         label.font = SenkoFontBody(13, NO);
     else
-        label.font = [UIFont systemFontOfSize:14];
+        label.font = SenkoFontText(14, NO);
     SenkoStyleMutedLabel(label);
     label.shadowColor = nil;
     label.shadowOffset = CGSizeZero;
@@ -866,9 +900,9 @@ void SetStatusRefresh(UILabel *label, NSString *text) {
     else if (SenkoThemeIsIos16())
         label.font = SenkoFontBody(13, YES);
     else if (SenkoThemeIsFlat())
-        label.font = [UIFont systemFontOfSize:13];
+        label.font = SenkoFontText(13, NO);
     else
-        label.font = [UIFont boldSystemFontOfSize:13];
+        label.font = SenkoFontText(13, YES);
     SenkoStyleAccentLabel(label);
     label.shadowColor = nil;
     label.shadowOffset = CGSizeZero;

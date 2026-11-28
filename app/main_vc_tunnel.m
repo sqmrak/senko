@@ -75,6 +75,7 @@ static NSString *SenkoFormatUptime(long seconds) {
         return;
     }
     SetStatusDefault(_statusLabel, [self homeDetailText]);
+    [_home setMetroState:[self backgroundStatusKey]];
 }
 
 /* the line under the state answers "for how long", the card below answers
@@ -132,6 +133,7 @@ static NSString *SenkoFormatUptime(long seconds) {
 
     if (_busy)
         _connectBtn.enabled = NO;
+    [_home setMetroState:[self backgroundStatusKey]];
     [self applyServerListLock];
 }
 

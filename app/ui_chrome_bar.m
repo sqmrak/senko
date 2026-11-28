@@ -141,7 +141,7 @@ void StyleNavBarClassic(UINavigationController *nav) {
         titleC = [UIColor whiteColor];
     UIFont *titleFont = SenkoThemeIsIos16()
         ? SenkoFontBody(18, YES)
-        : ((flat) ? SenkoFontTitle(17) : [UIFont boldSystemFontOfSize:18]);
+        : ((flat) ? SenkoFontTitle(17) : SenkoFontText(18, YES));
     if ([bar respondsToSelector:@selector(setTitleTextAttributes:)]) {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -212,7 +212,8 @@ void StyleGlossyCapsuleLayout(UIButton *button) {
     CGRect b = button.bounds;
     if (b.size.width < 1 || b.size.height < 1) return;
 /* a contained button in material is a rectangle with 4 point corners */
-    CGFloat cr = SenkoThemeIsMaterial() ? 4.0f : b.size.height / 2.0f;
+    CGFloat cr = SenkoThemeIsMaterial() ? 4.0f
+               : (SenkoThemeIsMetro() ? 0.0f : b.size.height / 2.0f);
     CAGradientLayer *body = SenkoNamedGradientLayer(button.layer, @"body");
     CAGradientLayer *gloss = SenkoNamedGradientLayer(button.layer, @"gloss");
     UIColor *rememberedTop = objc_getAssociatedObject(button, &SenkoStyleTopKey);
@@ -259,7 +260,8 @@ void StyleGlossyCapsule(UIButton *button, UIColor *top, UIColor *bottom) {
         return;
     }
 
-    CGFloat cr = SenkoThemeIsMaterial() ? 4.0f : b.size.height / 2.0f;
+    CGFloat cr = SenkoThemeIsMaterial() ? 4.0f
+               : (SenkoThemeIsMetro() ? 0.0f : b.size.height / 2.0f);
     BOOL flat = SenkoThemeIsFlat();
     BOOL light = SenkoThemeIsLight();
     SenkoBeginSilentLayers();
@@ -369,16 +371,26 @@ void StyleGlossyCapsule(UIButton *button, UIColor *top, UIColor *bottom) {
         [button setTitleColor:SenkoPillLabelColor(top) forState:UIControlStateNormal];
         button.titleLabel.shadowColor = nil;
         button.titleLabel.shadowOffset = CGSizeZero;
+    } else if (SenkoThemeIsMetro()) {
+/* command buttons in metro are square semibold capitals. the capitals are
+   applied to the title as styled, so a title set later keeps its own case */
+        button.titleLabel.font = SenkoFontBody(b.size.height > 40.0f ? 15 : 13, YES);
+        NSString *title = [button titleForState:UIControlStateNormal];
+        if ([title length])
+            [button setTitle:[title uppercaseString] forState:UIControlStateNormal];
+        [button setTitleColor:SenkoPillLabelColor(top) forState:UIControlStateNormal];
+        button.titleLabel.shadowColor = nil;
+        button.titleLabel.shadowOffset = CGSizeZero;
     } else {
         if (b.size.width > 160.0f || b.size.height > 40.0f) {
             if (!button.titleLabel.font || button.titleLabel.font.pointSize < 14.0f)
-                button.titleLabel.font = [UIFont boldSystemFontOfSize:18];
+                button.titleLabel.font = SenkoFontText(18, YES);
         } else if (ios16) {
             button.titleLabel.font = SenkoFontBody(13, YES);
         } else {
             button.titleLabel.font = (flat)
-                ? [UIFont systemFontOfSize:13]
-                : [UIFont boldSystemFontOfSize:12];
+                ? SenkoFontText(13, NO)
+                : SenkoFontText(12, YES);
         }
         SenkoStyleChromeTitle(button);
     }

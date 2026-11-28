@@ -211,7 +211,7 @@ static NSString *const kAppActions[] = { @"proxy", @"direct", @"block" };
                        CGRectMake(16.0f, 0, tv.bounds.size.width - 32.0f, 28.0f)] autorelease];
     label.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     label.backgroundColor = [UIColor clearColor];
-    label.font = [UIFont boldSystemFontOfSize:12.0f];
+    label.font = SenkoFontText(12.0f, YES);
     label.text = text;
     SenkoStyleMutedLabel(label);
     label.shadowColor = nil;
@@ -230,13 +230,13 @@ static NSString *const kAppActions[] = { @"proxy", @"direct", @"block" };
 - (CGFloat)tableView:(UITableView *)tv heightForFooterInSection:(NSInteger)s {
     if (s != [self numberOfSectionsInTableView:tv] - 1 || ![[self footerText] length])
         return 0.0f;
-    return SenkoCaptionHeight([self footerText], [UIFont systemFontOfSize:12.0f], tv) + 8.0f;
+    return SenkoCaptionHeight([self footerText], SenkoFontText(12.0f, NO), tv) + 8.0f;
 }
 
 - (UIView *)tableView:(UITableView *)tv viewForFooterInSection:(NSInteger)s {
     if (s != [self numberOfSectionsInTableView:tv] - 1 || ![[self footerText] length])
         return [[[UIView alloc] initWithFrame:CGRectZero] autorelease];
-    return SenkoCaptionView([self footerText], [UIFont systemFontOfSize:12.0f], tv);
+    return SenkoCaptionView([self footerText], SenkoFontText(12.0f, NO), tv);
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
@@ -254,12 +254,12 @@ static NSString *const kAppActions[] = { @"proxy", @"direct", @"block" };
     cell.contentView.backgroundColor = [UIColor clearColor];
     cell.textLabel.backgroundColor = [UIColor clearColor];
     cell.detailTextLabel.backgroundColor = [UIColor clearColor];
-    cell.textLabel.font = [UIFont systemFontOfSize:16.0f];
+    cell.textLabel.font = SenkoFontText(16.0f, NO);
     cell.textLabel.textColor = kInk;
     cell.textLabel.shadowColor = nil;
     cell.textLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     cell.textLabel.text = app->name;
-    cell.detailTextLabel.font = [UIFont systemFontOfSize:11.0f];
+    cell.detailTextLabel.font = SenkoFontText(11.0f, NO);
     cell.detailTextLabel.textColor = kInkMuted;
     cell.detailTextLabel.shadowColor = nil;
     cell.detailTextLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
@@ -269,7 +269,7 @@ static NSString *const kAppActions[] = { @"proxy", @"direct", @"block" };
     /* the way this app goes, in the color that action has everywhere else */
     UILabel *tag = [[[UILabel alloc] initWithFrame:CGRectZero] autorelease];
     tag.backgroundColor = [UIColor clearColor];
-    tag.font = [UIFont boldSystemFontOfSize:12.0f];
+    tag.font = SenkoFontText(12.0f, YES);
     tag.text = rule ? SenkoActionTitle(rule->action) : SenkoLocalizedText(@"Default");
     tag.textColor = rule ? SenkoActionColor(rule->action) : kInkMuted;
     tag.textAlignment = NSTextAlignmentRight;

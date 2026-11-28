@@ -98,7 +98,7 @@
     cell.backgroundColor = kCellHi;
     cell.contentView.backgroundColor = [UIColor clearColor];
     cell.textLabel.backgroundColor = [UIColor clearColor];
-    cell.textLabel.font = [UIFont systemFontOfSize:16.0f];
+    cell.textLabel.font = SenkoFontText(16.0f, NO);
     cell.textLabel.textColor = kInk;
     cell.textLabel.text = [country objectForKey:@"name"];
     /* the flag comes from its own code: the gateway lists us-east and us-west

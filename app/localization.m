@@ -673,6 +673,7 @@ static void SenkoBuildTranslations(void) {
     SenkoAddTranslation(@"the colours of material you", @"цвета Material You");
     SenkoAddTranslation(@"the look of android 5 and 6", @"в стиле Android 5 и 6");
     SenkoAddTranslation(@"the look of android 4", @"в стиле Android 4");
+    SenkoAddTranslation(@"flat tiles, light type, one accent", @"плоские плитки, тонкий шрифт, один акцент");
     SenkoAddTranslation(@"google pixel aesthetic", @"ыыыы google");
     SenkoAddTranslation(@"modern theme", @"dopamine, palera1n, trollstore и вайб 2021 года");
     SenkoAddTranslation(@"liquid ass... nah, glass", @"нууу такое... tahoe!");
@@ -1528,6 +1529,7 @@ static void SenkoBuildTranslations(void) {
     SenkoAddChineseTranslation(@"the colours of material you", @"Material You 配色");
     SenkoAddChineseTranslation(@"the look of android 5 and 6", @"Android 5 和 6 风格");
     SenkoAddChineseTranslation(@"the look of android 4", @"Android 4 风格");
+    SenkoAddChineseTranslation(@"flat tiles, light type, one accent", @"扁平磁贴、细字体、单一强调色");
     SenkoAddChineseTranslation(@"google pixel aesthetic", @"谷歌 Pixel 风格");
     SenkoAddChineseTranslation(@"made on this device", @"在此设备上创建");
 }

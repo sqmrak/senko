@@ -22,6 +22,17 @@
     <false/>
 	<key>CFBundleVersion</key>
 	<string>51</string>
+    <!-- selawik for senko-metro, flat in the bundle root: uiappfonts resolves
+         names against the bundle and ios 5 has no subdirectory guarantee -->
+    <key>UIAppFonts</key>
+    <array>
+        <string>selawkl.ttf</string>
+        <string>selawk.ttf</string>
+        <string>selawksl.ttf</string>
+        <string>selawksb.ttf</string>
+        <string>Poppins-Bold.ttf</string>
+        <string>Poppins-Medium.ttf</string>
+    </array>
     <key>CFBundleIconFile</key>
     <string>Icon.png</string>
     <!-- one file per slot: springboard scales anything else into place and

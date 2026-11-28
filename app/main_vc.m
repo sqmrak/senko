@@ -1,4 +1,6 @@
 #import "main_vc_priv.h"
+#import "metro_home.h"
+#import "routing_vc.h"
 #import "crash_report.h"
 #include "../daemon/core/store.h"
 
@@ -266,6 +268,8 @@ static void SenkoDisableInjectedStatusBadge(void) {
            forControlEvents:UIControlEventTouchUpInside];
     [_home->serverCard addTarget:self action:@selector(showServerPicker)
                 forControlEvents:UIControlEventTouchUpInside];
+    [_home->metro->routing addTarget:self action:@selector(metroRoutingPressed)
+                   forControlEvents:UIControlEventTouchUpInside];
     _connectBtn = _home->power;
     [_connectBtn addTarget:self action:@selector(togglePressed)
           forControlEvents:UIControlEventTouchUpInside];
@@ -412,6 +416,18 @@ static void SenkoDisableInjectedStatusBadge(void) {
 
 - (void)statsPressed {
     [self presentInNavigation:[[[StatsVC alloc] init] autorelease]];
+}
+
+- (void)metroRoutingPressed {
+    RoutingVC *controller = [[[RoutingVC alloc] initWithControl:_ctl] autorelease];
+    controller.navigationItem.leftBarButtonItem = [[[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(metroClosePressed)] autorelease];
+    [self presentInNavigation:controller];
+}
+
+- (void)metroClosePressed {
+    UIViewController *controller = SenkoPresentedController(self);
+    if (controller) SenkoDismissModal(controller, nil);
 }
 
 - (void)showServerPicker {

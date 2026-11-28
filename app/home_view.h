@@ -3,6 +3,7 @@
 
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
+@class SenkoMetroHome;
 
 /* plates that refit their relief whenever uikit resizes them */
 @interface SenkoReliefControl : UIControl
@@ -61,6 +62,7 @@
     BOOL              _serverIconIsFlag;
     CAGradientLayer  *_wordShimmer;
     CATextLayer      *_wordMask;
+    SenkoMetroHome   *metro;
 }
 - (void)applyTheme;
 /* a server badge keeps its own colours and shadow, any other icon is a glyph
@@ -71,6 +73,7 @@
                 isFlag:(BOOL)isFlag;
 - (void)relocalize;
 - (void)setProtocolLine:(NSString *)text;
+- (void)setMetroState:(NSString *)key;
 @end
 
 /* the rounded card every home and picker control sits on: list colours lit

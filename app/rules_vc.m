@@ -216,7 +216,7 @@ static NSString *RuleTypeTitle(NSString *type) {
     NSString *text = [self footerText];
     CGFloat width = tv.bounds.size.width - 40.0f;
     if (width < 120.0f) width = 120.0f;
-    CGSize size = SenkoTextSize(text, [UIFont systemFontOfSize:12.0f], width);
+    CGSize size = SenkoTextSize(text, SenkoFontText(12.0f, NO), width);
     return MAX(50.0f, size.height + 24.0f);
 }
 
@@ -232,7 +232,7 @@ static NSString *RuleTypeTitle(NSString *type) {
     label.autoresizingMask = UIViewAutoresizingFlexibleWidth |
                              UIViewAutoresizingFlexibleHeight;
     label.backgroundColor = [UIColor clearColor];
-    label.font = [UIFont systemFontOfSize:12.0f];
+    label.font = SenkoFontText(12.0f, NO);
     label.numberOfLines = 0;
     label.lineBreakMode = NSLineBreakByWordWrapping;
     label.text = [self footerText];
@@ -257,7 +257,7 @@ static NSString *RuleTypeTitle(NSString *type) {
     cell.contentView.backgroundColor = [UIColor clearColor];
     cell.textLabel.backgroundColor = [UIColor clearColor];
     cell.detailTextLabel.backgroundColor = [UIColor clearColor];
-    cell.textLabel.font = [UIFont systemFontOfSize:16.0f];
+    cell.textLabel.font = SenkoFontText(16.0f, NO);
     cell.textLabel.textColor = kInk;
     cell.textLabel.shadowColor = nil;
 /* a domain clipped in the middle is a domain nobody can read back */
@@ -268,7 +268,7 @@ static NSString *RuleTypeTitle(NSString *type) {
     cell.textLabel.minimumFontSize = 11.0f;
 #pragma clang diagnostic pop
     cell.textLabel.text = rule->value;
-    cell.detailTextLabel.font = [UIFont systemFontOfSize:13.0f];
+    cell.detailTextLabel.font = SenkoFontText(13.0f, NO);
     cell.detailTextLabel.textColor = kInkMuted;
     cell.detailTextLabel.shadowColor = nil;
 /* the hit counter is the only way to tell a rule that works from one that never

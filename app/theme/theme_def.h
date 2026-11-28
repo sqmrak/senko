@@ -13,7 +13,8 @@ enum {
     SenkoThemeCapLightOnly = 1u << 5,
     SenkoThemeCapDarkOnly  = 1u << 6,
     SenkoThemeCapIos26     = 1u << 7, /* glass; pairs with capios16 paths */
-    SenkoThemeCapMaterial  = 1u << 8  /* flat surfaces that rise on shadows, ripples */
+    SenkoThemeCapMaterial  = 1u << 8, /* flat surfaces that rise on shadows, ripples */
+    SenkoThemeCapMetro     = 1u << 9  /* flat tiles, segoe-style light and semibold type */
 };
 
 /* picker folders; themesvc groups by this id */

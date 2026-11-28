@@ -452,7 +452,7 @@ static void SenkoSetRowChecking(UIActivityIndicatorView *activity, BOOL checking
         _title.backgroundColor = [UIColor clearColor];
         _title.font = SenkoThemeIsIos16()
             ? SenkoFontBody(15, YES)
-            : [UIFont boldSystemFontOfSize:14];
+            : SenkoFontText(14, YES);
         SenkoStyleInkLabel(_title);
         _title.numberOfLines = 1;
         _title.lineBreakMode = NSLineBreakByClipping;
@@ -464,7 +464,7 @@ static void SenkoSetRowChecking(UIActivityIndicatorView *activity, BOOL checking
         _detail.backgroundColor = [UIColor clearColor];
         _detail.font = SenkoThemeIsIos16()
             ? SenkoFontBody(12, NO)
-            : [UIFont systemFontOfSize:12];
+            : SenkoFontText(12, NO);
         _detail.lineBreakMode = NSLineBreakByClipping;
         _detail.adjustsFontSizeToFitWidth = YES;
         _detail.minimumFontSize = 8.0f;
@@ -478,7 +478,7 @@ static void SenkoSetRowChecking(UIActivityIndicatorView *activity, BOOL checking
    gets the bump the endpoint's removal left room for */
         _transport.font = SenkoThemeIsIos16()
             ? SenkoFontBody(13, YES)
-            : [UIFont boldSystemFontOfSize:13];
+            : SenkoFontText(13, YES);
         _transport.lineBreakMode = NSLineBreakByClipping;
         _transport.adjustsFontSizeToFitWidth = YES;
         _transport.minimumFontSize = 8.0f;
@@ -488,7 +488,7 @@ static void SenkoSetRowChecking(UIActivityIndicatorView *activity, BOOL checking
         _unsupported = [[UILabel alloc] initWithFrame:CGRectZero];
         _unsupported.backgroundColor = [UIColor clearColor];
         _unsupported.textColor = [UIColor colorWithRed:1.0 green:0.35 blue:0.28 alpha:1.0];
-        _unsupported.font = [UIFont boldSystemFontOfSize:11];
+        _unsupported.font = SenkoFontText(11, YES);
         _unsupported.text = @"Senko does not support this protocol";
 /* no emboss; stays readable on both themes */
         _unsupported.shadowColor = nil;
@@ -498,7 +498,7 @@ static void SenkoSetRowChecking(UIActivityIndicatorView *activity, BOOL checking
         _ping = [[UILabel alloc] initWithFrame:CGRectZero];
         _ping.backgroundColor = [UIColor clearColor];
         _ping.textAlignment = NSTextAlignmentRight;
-        _ping.font = [UIFont boldSystemFontOfSize:13];
+        _ping.font = SenkoFontText(13, YES);
         _ping.lineBreakMode = NSLineBreakByClipping;
         _ping.adjustsFontSizeToFitWidth = YES;
         _ping.minimumFontSize = 9.0f;

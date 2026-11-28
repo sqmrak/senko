@@ -255,7 +255,7 @@ static NSString *Localized(NSString *text) {
     UITextField *field = [[UITextField alloc] initWithFrame:CGRectMake(0, 0, 100, 40)];
     field.backgroundColor = kWell ? kWell : [UIColor colorWithWhite:0.5f alpha:0.15f];
     field.textColor = kInk;
-    field.font = [UIFont systemFontOfSize:16.0f];
+    field.font = SenkoFontText(16.0f, NO);
     field.text = text;
     field.placeholder = Localized(placeholder);
     field.keyboardType = keyboard;
