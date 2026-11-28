@@ -140,10 +140,29 @@ static void SenkoNativeWaitStopped(id connection, void (^completion)(NSError *))
         finish(nil);
         return;
     }
+/* the extension closes the xray core inside stopTunnel, which can take longer
+   than 10s with live connections while the status already reads disconnecting.
+   a stop that is visibly progressing is waited out, a status that never left
+   connected is the failure */
+    __block void (^check)(int) = nil;
+    check = [^(int waited) {
+        if (finished) {
+            [check release];
+            check = nil;
+            return;
+        }
+        BOOL stopping = statusOf(connection, statusSel) == 5;
+        if (!stopping || waited >= 30) {
+            finish(SenkoNativeError(@"native VPN did not stop in time"));
+            [check release];
+            check = nil;
+            return;
+        }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC),
+                       dispatch_get_main_queue(), ^{ check(waited + 5); });
+    } copy];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC),
-                   dispatch_get_main_queue(), ^{
-        finish(SenkoNativeError(@"native VPN did not stop in time"));
-    });
+                   dispatch_get_main_queue(), ^{ check(10); });
 }
 
 static NSInteger SenkoNativeConnectionStatus(id manager) {
