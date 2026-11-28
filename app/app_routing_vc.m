@@ -224,7 +224,7 @@ static NSString *const kAppActions[] = { @"proxy", @"direct", @"block" };
     if (!_appsLoaded) return SenkoLocalizedText(@"Reading the app list...");
     if (!_rulesLoaded) return SenkoLocalizedText(@"Daemon is unreachable");
     if (![_apps count]) return SenkoLocalizedText(@"No apps found.");
-    return nil;
+    return SenkoLocalizedText(@"App rules run on the utun backend: senko-core is not used, battery use rises, and traffic that WebKit or nsurlsessiond opens for an app is not matched to it.");
 }
 
 - (CGFloat)tableView:(UITableView *)tv heightForFooterInSection:(NSInteger)s {

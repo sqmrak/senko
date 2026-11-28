@@ -96,6 +96,10 @@ static void SenkoBuildTranslations(void) {
         @"Прокси-способы отправляют запрос через каждый сервер. TCP измеряет только подключение к его порту.");
     SenkoAddChineseTranslation(@"Proxy methods send a request through each server. TCP only times the connection to its port.",
         @"代理方式会通过每个服务器发送请求。TCP 仅测量到其端口的连接时间。");
+    SenkoAddTranslation(@"App rules run on the utun backend: senko-core is not used, battery use rises, and traffic that WebKit or nsurlsessiond opens for an app is not matched to it.",
+        @"Правила для приложений работают на utun-бэкенде: senko-core не используется, расход батареи растёт, а трафик, который WebKit или nsurlsessiond открывает от имени приложения, к нему не относится.");
+    SenkoAddChineseTranslation(@"App rules run on the utun backend: senko-core is not used, battery use rises, and traffic that WebKit or nsurlsessiond opens for an app is not matched to it.",
+        @"应用规则在 utun 后端运行：不使用 senko-core，耗电增加，WebKit 或 nsurlsessiond 代表应用打开的流量不会被匹配。");
     SenkoAddTranslation(@"Reading the profile from the daemon...", @"Чтение профиля из демона...");
     SenkoAddChineseTranslation(@"Reading the profile from the daemon...", @"正在从守护进程读取配置...");
     SenkoAddTranslation(@"rest direct", @"остальное напрямую");
