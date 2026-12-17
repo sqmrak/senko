@@ -73,6 +73,7 @@ static struct {
     int dns_queries;
     int udp_datagrams;
     uint16_t last_dns_port;
+    uint8_t last_resolver[4];
 } server;
 
 static size_t dns_answer(const uint8_t *q, size_t qlen, uint8_t *out) {
@@ -147,6 +148,11 @@ static void *serve_one(void *arg) {
         size_t alen = request[3] == 1 ? 4u : 16u;
         if (read_full(fd, address, alen) != 0) goto done;
         port = pkt_rd16(request + 1);
+        if (port == 53 && alen == 4) {
+            pthread_mutex_lock(&server.lock);
+            memcpy(server.last_resolver, address, 4);
+            pthread_mutex_unlock(&server.lock);
+        }
     }
     serve_frames(fd, port);
 done:
@@ -319,6 +325,7 @@ int main(void) {
     uint16_t echo_port = ntohs(echo_address.sin_port);
 
     ruleset_init(&rules);
+    strcpy(rules.domestic_dns, "9.9.9.9");
     const char *texts[] = { "block domain-suffix ads.test", "direct domain-suffix direct.test",
                             "block ip-cidr 203.0.113.0/24" };
     for (size_t i = 0; i < 3; ++i)
@@ -339,6 +346,7 @@ int main(void) {
     got = exchange(&vless, RESOLVER4, 50002, 53, q, qlen, answer, 3000);
     ok("an unruled domain resolves through the server",
        answered_with(answer, got, PROXIED4) && server.dns_queries == 1);
+    ok("ordinary resolver", !memcmp(server.last_resolver, UPSTREAM4, 4));
     qlen = query(q, 0x0203, "www.example.test");
     got = exchange(&vless, RESOLVER4, 50003, 53, q, qlen, answer, 2000);
     ok("the same lookup again comes from the cache with its own id",
@@ -349,6 +357,7 @@ int main(void) {
     got = exchange(&vless, RESOLVER4, 50004, 53, q, qlen, answer, 3000);
     ok("a direct domain still resolves through the server",
        answered_with(answer, got, LOOP4) && server.dns_queries == 2);
+    ok("direct names use a separate tunneled resolver", !memcmp(server.last_resolver, "\x09\x09\x09\x09", 4));
     static const uint8_t ping[] = { 'p', 'i', 'n', 'g' };
     int udp_before = server.udp_datagrams;
     uint8_t buf[64];

@@ -347,6 +347,18 @@ static const char *const PRIVATE_RANGES[] = {
     "224.0.0.0/4", "240.0.0.0/4", "::1/128", "fc00::/7", "fe80::/10"
 };
 
+static void append_match(json_out_t *j, const rule_t *rule) {
+    const char *prefix = rule->type == RULE_TYPE_GEOSITE ? "geosite:" :
+                         rule->type == RULE_TYPE_GEOIP ? "geoip:" :
+                         rule->type == RULE_TYPE_DOMAIN_SUFFIX ? "domain:" :
+                         rule->type == RULE_TYPE_DOMAIN_FULL ? "full:" :
+                         rule->type == RULE_TYPE_DOMAIN_KEYWORD ? "keyword:" : "regexp:";
+    char entry[RULE_VALUE_MAX + 16];
+    int n = snprintf(entry, sizeof entry, "%s%s", prefix, rule->value);
+    if (n < 0 || (size_t)n >= sizeof entry) j->failed = 1;
+    else append_string(j, entry);
+}
+
 static void append_routing_rule(json_out_t *j, const rule_t *rule, int *first) {
     if (!*first) append_raw(j, ",");
     *first = 0;
@@ -363,28 +375,9 @@ static void append_routing_rule(json_out_t *j, const rule_t *rule, int *first) {
             if (i) append_raw(j, ",");
             append_string(j, PRIVATE_RANGES[i]);
         }
-    } else if (rule->type == RULE_TYPE_GEOSITE || rule->type == RULE_TYPE_GEOIP) {
-        char tag[RULE_VALUE_MAX + 16];
-        int n = snprintf(tag, sizeof tag, "%s:%s",
-                         rule->type == RULE_TYPE_GEOSITE ? "geosite" : "geoip", rule->value);
-        if (n < 0 || (size_t)n >= sizeof tag) {
-            j->failed = 1;
-            return;
-        }
-        append_raw(j, rule->type == RULE_TYPE_GEOSITE ? ",\"domain\":[" : ",\"ip\":[");
-        append_string(j, tag);
     } else {
-        char domain[RULE_VALUE_MAX + 16];
-        int n = snprintf(domain, sizeof domain, "%s%s",
-                         rule->type == RULE_TYPE_DOMAIN_SUFFIX ? "domain:"
-                         : rule->type == RULE_TYPE_DOMAIN_FULL ? "full:" : "keyword:",
-                         rule->value);
-        if (n < 0 || (size_t)n >= sizeof domain) {
-            j->failed = 1;
-            return;
-        }
-        append_raw(j, ",\"domain\":[");
-        append_string(j, domain);
+        append_raw(j, rule->type == RULE_TYPE_GEOIP ? ",\"ip\":[" : ",\"domain\":[");
+        append_match(j, rule);
     }
     append_raw(j, "]}");
 }
@@ -392,6 +385,11 @@ static void append_routing_rule(json_out_t *j, const rule_t *rule, int *first) {
 static void append_routing(json_out_t *j, const ruleset_t *rules, const char *geo_dir) {
     append_raw(j, ",\"routing\":{\"domainStrategy\":\"IPIfNonMatch\",\"rules\":[");
     int first = 1;
+    if (ruleset_needs_dns_core(rules)) {
+        append_raw(j, "{\"type\":\"field\",\"inboundTag\":[\"senko-tun\"],\"port\":53,\"outboundTag\":\"dns-out\"},"
+                      "{\"type\":\"field\",\"inboundTag\":[\"senko-dns\"],\"outboundTag\":\"senko-out\"}");
+        first = 0;
+    }
     if (rules) {
         const rule_action_t order[] = {
             RULE_ACTION_BLOCK, RULE_ACTION_DIRECT, RULE_ACTION_PROXY
@@ -413,6 +411,44 @@ static void append_routing(json_out_t *j, const ruleset_t *rules, const char *ge
     append_raw(j, "]}");
 }
 
+static void append_dns(json_out_t *j, const ruleset_t *rules, const char *geo_dir) {
+    const rule_dns_t *dns = &rules->dns;
+    const char *remote = dns->remote_https[0] ? dns->remote_https : rules->remote_dns;
+    const char *domestic = dns->domestic_https[0] ? dns->domestic_https : rules->domestic_dns;
+    if (dns->fake)
+        append_raw(j, ",\"fakeDns\":[{\"ipPool\":\"198.19.0.0/16\",\"poolSize\":4096},"
+                      "{\"ipPool\":\"fc00:53::/96\",\"poolSize\":4096}]");
+    append_raw(j, ",\"dns\":{\"tag\":\"senko-dns\",\"hosts\":{");
+    for (size_t i = 0; i < dns->host_count; ++i) {
+        char key[sizeof dns->hosts[i].name + 5];
+        snprintf(key, sizeof key, "full:%s", dns->hosts[i].name);
+        if (i) append_raw(j, ",");
+        append_string(j, key);
+        append_raw(j, ":");
+        append_string(j, dns->hosts[i].ip);
+    }
+    append_raw(j, "},\"disableFallbackIfMatch\":true,\"servers\":[");
+    if (dns->fake) append_string(j, "fakedns");
+    else if (*remote) append_string(j, remote);
+    else append_string(j, domestic);
+    if (!dns->fake && *remote && *domestic) {
+        append_raw(j, ",{\"address\":");
+        append_string(j, domestic);
+        append_raw(j, ",\"skipFallback\":true,\"domains\":[");
+        int first = 1;
+        for (size_t i = 0; i < rules->count; ++i) {
+            const rule_t *r = &rules->entries[i];
+            if (r->action != RULE_ACTION_DIRECT || r->type == RULE_TYPE_IP_CIDR ||
+                r->type == RULE_TYPE_GEOIP || core_rule_state(r, geo_dir) != CORE_RULE_WRITE) continue;
+            if (!first) append_raw(j, ",");
+            append_match(j, r);
+            first = 0;
+        }
+        append_raw(j, "]}");
+    }
+    append_raw(j, "]}");
+}
+
 int senko_core_config_render_rules(const vl_server_t *server, const char *endpoint_ip,
                            const char *ifname, const ruleset_t *rules, const char *geo_dir,
                            const char *ca_file, char *out, size_t out_cap) {
@@ -422,6 +458,7 @@ int senko_core_config_render_rules(const vl_server_t *server, const char *endpoi
         !ifname || !ifname[0] || !out || out_cap < 2 ||
         !cfg_validate_server(server, reason, sizeof reason))
         return -1;
+    if (rules && (rules->dns.invalid || rules->dns.host_count > RULE_DNS_HOSTS_MAX)) return -1;
     j.out = out;
     j.cap = out_cap;
     j.len = 0;
@@ -429,10 +466,17 @@ int senko_core_config_render_rules(const vl_server_t *server, const char *endpoi
     out[0] = '\0';
     append_raw(&j, "{\"log\":{\"loglevel\":\"warning\"},\"inbounds\":[{\"tag\":\"senko-tun\",\"protocol\":\"tun\",\"settings\":{\"name\":");
     append_string(&j, ifname);
-    append_raw(&j, ",\"mtu\":1500},\"sniffing\":{\"enabled\":true,\"destOverride\":[\"http\",\"tls\",\"quic\"],\"routeOnly\":true}}],\"outbounds\":[");
+    append_raw(&j, ",\"mtu\":1500},\"sniffing\":{\"enabled\":true,\"destOverride\":[");
+    if (rules && rules->dns.fake) append_raw(&j, "\"fakedns\",");
+    append_raw(&j, "\"http\",\"tls\",\"quic\"],\"routeOnly\":true}}],\"outbounds\":[");
     if (append_outbound(&j, server, endpoint_ip, ca_file) != 0) return -1;
     append_raw(&j, ",{\"tag\":\"direct\",\"protocol\":\"freedom\"},"
-                   "{\"tag\":\"block\",\"protocol\":\"blackhole\"}]");
+                   "{\"tag\":\"block\",\"protocol\":\"blackhole\"}");
+    if (ruleset_needs_dns_core(rules)) {
+        append_raw(&j, ",{\"tag\":\"dns-out\",\"protocol\":\"dns\",\"settings\":{\"rules\":["
+                       "{\"action\":\"hijack\",\"qType\":\"1,28\"},{\"action\":\"return\",\"rCode\":5}]}}]");
+        append_dns(&j, rules, geo_dir);
+    } else append_raw(&j, "]");
     append_routing(&j, rules, geo_dir);
     append_raw(&j, "}");
     return j.failed ? -1 : 0;

@@ -33,6 +33,25 @@ int net_url_host_safe(const char *s);
 
 int net_url_path_safe(const char *s, size_t len);
 
+/* host byte order */
+static inline int net_ipv4_public(uint32_t ip) {
+    if ((ip >> 24) == 0) return 0;
+    if ((ip >> 24) == 10) return 0;
+    if ((ip >> 24) == 127) return 0;
+    if ((ip & 0xffc00000u) == 0x64400000u) return 0;
+    if ((ip >> 20) == 0xac1) return 0;
+    if ((ip >> 16) == 0xa9fe) return 0;
+    if ((ip >> 16) == 0xc0a8) return 0;
+    if ((ip & 0xffffff00u) == 0xc0000000u) return 0;
+    if ((ip & 0xffffff00u) == 0xc0000200u) return 0;
+    if ((ip & 0xffffff00u) == 0xc0586300u) return 0;
+    if ((ip & 0xfffe0000u) == 0xc6120000u) return 0;
+    if ((ip & 0xffffff00u) == 0xc6336400u) return 0;
+    if ((ip & 0xffffff00u) == 0xcb007100u) return 0;
+    if ((ip >> 24) >= 224) return 0;
+    return 1;
+}
+
 int net_addr_allowed(const struct sockaddr *sa);
 
 /* resolve once, reject the whole answer if any address is not globally routable */

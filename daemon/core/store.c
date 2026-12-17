@@ -593,22 +593,45 @@ store_status_t store_set_routing_active(store_t *st, int sub_index) {
     return STORE_OK;
 }
 
-store_status_t store_apply_routing(store_t *st, routing_info_t *info) {
+static store_status_t compile_routing(const store_t *st, ruleset_t *rules, routing_info_t *info) {
     routing_info_t local;
     if (!st) return STORE_ERR_ARG;
     if (!info) info = &local;
     memset(info, 0, sizeof *info);
     for (size_t i = 0; i < STORE_MAX_SUBS; ++i)
-        (void)ruleset_remove_source(&st->rules, (uint8_t)(i + 1));
-    st->rules.fallback = RULE_ACTION_PROXY;
+        (void)ruleset_remove_source(rules, (uint8_t)(i + 1));
+    memset(&rules->dns, 0, sizeof rules->dns);
+    rules->remote_dns[0] = rules->domestic_dns[0] = 0;
+    rules->fallback = RULE_ACTION_PROXY;
     if (st->routing_active < 0) return STORE_OK;
     const store_sub_t *sub = &st->subs[st->routing_active];
     if (!sub->used || !sub->routing[0]) return STORE_ERR_RANGE;
     if (routing_compile(sub->routing, strlen(sub->routing),
-                        (uint8_t)(st->routing_active + 1), &st->rules, info) != ROUTING_OK)
+                        (uint8_t)(st->routing_active + 1), rules, info) != ROUTING_OK)
         return STORE_ERR_PARSE;
-    st->rules.fallback = info->global_proxy ? RULE_ACTION_PROXY : RULE_ACTION_DIRECT;
+    rules->dns = info->dns;
+    memcpy(rules->remote_dns, info->remote_dns, sizeof info->remote_dns);
+    memcpy(rules->domestic_dns, info->domestic_dns, sizeof info->domestic_dns);
+    rules->fallback = info->global_proxy ? RULE_ACTION_PROXY : RULE_ACTION_DIRECT;
     return STORE_OK;
+}
+
+store_status_t store_apply_routing(store_t *st, routing_info_t *info) {
+    return st ? compile_routing(st, &st->rules, info) : STORE_ERR_ARG;
+}
+
+/* a native configuration request can arrive while a different tunnel still
+   owns the live rules and its geo sets */
+store_status_t store_native_rules(const store_t *st, ruleset_t *out) {
+    if (!st || !out || out == &st->rules) return STORE_ERR_ARG;
+    ruleset_init(out);
+    for (size_t i = 0; i < st->rules.count; ++i) {
+        const rule_t *rule = &st->rules.entries[i];
+        if (rule->source) continue;
+        rule_t *copy = &out->entries[out->count++];
+        memcpy(copy, rule, offsetof(rule_t, geo));
+    }
+    return compile_routing(st, out, NULL);
 }
 
 store_status_t store_add_rule(store_t *st, const char *text, size_t len,

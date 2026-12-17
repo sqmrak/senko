@@ -44,10 +44,13 @@ typedef struct {
     /* 1 when a flow no rule names goes through the tunnel (GlobalProxy true or
        missing), 0 when it goes straight out */
     int global_proxy;
+    char remote_dns[16];
+    char domestic_dns[16];
+    rule_dns_t dns;
     char geoip_url[ROUTING_URL_MAX];
     char geosite_url[ROUTING_URL_MAX];
     size_t rules;        /* rules the profile added */
-    size_t unsupported;  /* entries senko cannot match: regexp, ext, odd syntax */
+    size_t unsupported;  /* entries senko cannot match: ext, odd syntax */
     size_t dropped;      /* entries the ruleset had no room for */
     size_t geo_tags;     /* geosite and geoip rules, which need dat data */
 } routing_info_t;
@@ -77,7 +80,7 @@ size_t routing_geo_tags(const char *json, size_t len, geo_kind_t kind,
                         char (*out)[GEO_TAG_MAX], size_t max);
 
 /* one entry of a profile as written, for the screen that lists it. supported is
-   0 for an entry senko cannot match (regexp, ext and the like) */
+   0 for an entry senko cannot match (ext and the like) */
 typedef struct {
     rule_action_t action;
     int is_ip;

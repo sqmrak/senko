@@ -47,21 +47,7 @@ int net_addr_allowed(const struct sockaddr *sa) {
     if (sa->sa_family == AF_INET) {
         const struct sockaddr_in *sin = (const struct sockaddr_in *)sa;
         uint32_t ip = ntohl(sin->sin_addr.s_addr);
-        if ((ip >> 24) == 0) return 0;
-        if ((ip >> 24) == 10) return 0;
-        if ((ip >> 24) == 127) return 0;
-        if ((ip & 0xffc00000u) == 0x64400000u) return 0;
-        if ((ip >> 20) == 0xac1) return 0;
-        if ((ip >> 16) == 0xa9fe) return 0;
-        if ((ip >> 16) == 0xc0a8) return 0;
-        if ((ip & 0xffffff00u) == 0xc0000000u) return 0;
-        if ((ip & 0xffffff00u) == 0xc0000200u) return 0;
-        if ((ip & 0xffffff00u) == 0xc0586300u) return 0;
-        if ((ip & 0xfffe0000u) == 0xc6120000u) return 0;
-        if ((ip & 0xffffff00u) == 0xc6336400u) return 0;
-        if ((ip & 0xffffff00u) == 0xcb007100u) return 0;
-        if ((ip >> 24) >= 224) return 0;
-        return 1;
+        return net_ipv4_public(ip);
     }
     if (sa->sa_family == AF_INET6) {
         const struct sockaddr_in6 *sin6 = (const struct sockaddr_in6 *)sa;

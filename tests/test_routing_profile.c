@@ -155,11 +155,28 @@ static void test_compile(void) {
     routing_info_t info;
     size_t index;
     ruleset_init(&rules);
+    const char *dns = "{\"RemoteDNSType\":\"UDP\",\"RemoteDNSIP\":\"9.9.9.9\","
+                      "\"DomesticDNSType\":\"udp\",\"DomesticDNSIP\":\"1.1.1.1\"}";
+    ok("profile resolvers", routing_inspect(dns, strlen(dns), &info) == ROUTING_OK &&
+       !strcmp(info.remote_dns, "9.9.9.9") && !strcmp(info.domestic_dns, "1.1.1.1"));
+    dns = "{\"RemoteDNSType\":\"DoH\",\"RemoteDNSIP\":\"9.9.9.9\","
+          "\"DomesticDNSType\":\"udp\",\"DomesticDNSIP\":\"127.0.0.1\"}";
+    ok("no plaintext downgrade or loopback", routing_inspect(dns, strlen(dns), &info) == ROUTING_OK &&
+       !info.remote_dns[0] && !info.domestic_dns[0] &&
+       !strcmp(info.dns.remote_https, "https://9.9.9.9/dns-query"));
+    dns = "{\"RemoteDNSType\":\"https\",\"RemoteDNSDomain\":\"http://a.example\",\"FakeDNS\":true}";
+    ok("bad resolver fails closed", routing_inspect(dns, strlen(dns), &info) == ROUTING_OK &&
+       info.dns.invalid && info.dns.fake);
+    dns = "{\"FakeDNS\":true,\"DnsHosts\":{\"host.example\":\"9.9.9.9\"}}";
+    ok("exact host", routing_inspect(dns, strlen(dns), &info) == ROUTING_OK &&
+       !info.dns.invalid && info.dns.host_count == 1 && !strcmp(info.dns.hosts[0].ip, "9.9.9.9"));
+    dns = "{\"FakeDNS\":true,\"DnsHosts\":{\"host.example\":\"127.0.0.1\"}}";
+    ok("reject loopback host", routing_inspect(dns, strlen(dns), &info) == ROUTING_OK && info.dns.invalid);
     ok("compile", routing_compile(kProfile, strlen(kProfile), 4, &rules, &info) == ROUTING_OK);
-    /* direct: category-ru, yandex, full, keyword vk, localhost keyword, ru, 10/8,
+    /* direct: category-ru, yandex, full, keyword vk, regexp ^x, localhost keyword, ru, 10/8,
        /32, /128, private; block: ads; proxy: youtube, google@cn, cloudflare */
-    ok("rule count", info.rules == 14 && rules.count == 14);
-    ok("unsupported counted", info.unsupported == 2);
+    ok("rule count", info.rules == 15 && rules.count == 15);
+    ok("unsupported counted", info.unsupported == 1);
     ok("geo tags counted", info.geo_tags == 6);
     ok("all rules marked", ruleset_remove_source(&rules, 5) == 0);
     ok("source", rules.entries[0].source == 4 && rules.entries[rules.count - 1].source == 4);
@@ -167,14 +184,24 @@ static void test_compile(void) {
     ok("full", ruleset_match_domain(&rules, "only.example", NULL) == RULE_ACTION_DIRECT &&
        ruleset_match_domain(&rules, "a.only.example", NULL) == RULE_ACTION_PROXY);
     ok("keyword", ruleset_match_domain(&rules, "m.vk.example", NULL) == RULE_ACTION_DIRECT);
-    ok("bare name is a keyword", ruleset_match_domain(&rules, "xlocalhostx.test", NULL) == RULE_ACTION_DIRECT);
+    ok("bare name is a keyword", ruleset_match_domain(&rules, "alocalhostx.test", NULL) == RULE_ACTION_DIRECT);
     ok("proxy suffix", ruleset_match_domain(&rules, "www.youtube.com", &index) == RULE_ACTION_PROXY &&
        index != SIZE_MAX);
     ok("cidr", ruleset_match_ip(&rules, "10.9.8.7", NULL) == RULE_ACTION_DIRECT);
     ok("bare v4", ruleset_match_ip(&rules, "192.168.1.1", NULL) == RULE_ACTION_DIRECT &&
        ruleset_match_ip(&rules, "192.168.1.2", &index) == RULE_ACTION_PROXY);
     ok("bare v6", ruleset_match_ip(&rules, "2001:db8::1", NULL) == RULE_ACTION_DIRECT);
-    ok("recompile after removal", ruleset_remove_source(&rules, 4) == 14 && rules.count == 0);
+    ok("recompile after removal", ruleset_remove_source(&rules, 4) == 15 && rules.count == 0);
+
+    const char *pattern = "block domain-regexp ^cdn.+\\.test$";
+    ok("regexp", ruleset_add_text(&rules, pattern, strlen(pattern), NULL) == RULES_OK &&
+       ruleset_match_domain(&rules, "cdn1.test", NULL) == RULE_ACTION_BLOCK &&
+       ruleset_match_domain(&rules, "cdn.test", NULL) == RULE_ACTION_PROXY &&
+       ruleset_match_domain(&rules, "cdn1Xtest", NULL) == RULE_ACTION_PROXY &&
+       ruleset_match_domain(&rules, "cdn1.test.com", NULL) == RULE_ACTION_PROXY);
+    pattern = "block domain-regexp (a+)+";
+    ok("nested repetition refused", ruleset_add_text(&rules, pattern, strlen(pattern), NULL) == RULES_ERR_VALUE);
+    ruleset_init(&rules);
 
     /* the same name under two actions ends with the strictest */
     const char *dup = "{\"ProxySites\":[\"domain:both.test\"],\"DirectSites\":[\"domain:both.test\"],"
@@ -214,7 +241,7 @@ static void test_tags(void) {
     ok("bad json tags", routing_geo_tags("x", 1, GEO_KIND_IP, out, 8) == 0);
     routing_counts_t counts;
     ok("counts", routing_count(kProfile, strlen(kProfile), &counts) == ROUTING_OK &&
-       counts.supported == 14 && counts.unsupported == 2 && counts.geo_tags == 6);
+       counts.supported == 15 && counts.unsupported == 1 && counts.geo_tags == 6);
     ok("counts of junk", routing_count("x", 1, &counts) == ROUTING_ERR_FORMAT && counts.supported == 0);
 
     routing_entry_t entries[32];
@@ -222,7 +249,7 @@ static void test_tags(void) {
     ok("entries total", total == 16);
     size_t bad = 0;
     for (size_t i = 0; i < total; ++i) bad += !entries[i].supported;
-    ok("entries unsupported", bad == 2);
+    ok("entries unsupported", bad == 1);
     ok("entries order", entries[0].action == RULE_ACTION_BLOCK);
 }
 

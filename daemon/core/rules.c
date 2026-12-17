@@ -22,6 +22,8 @@ const char *rule_type_name(rule_type_t type) {
     if (type == RULE_TYPE_DOMAIN_FULL) return "domain-full";
     if (type == RULE_TYPE_GEOSITE) return "geosite";
     if (type == RULE_TYPE_GEOIP) return "geoip";
+    if (type == RULE_TYPE_DOMAIN_RE2) return "domain-re2";
+    if (type == RULE_TYPE_DOMAIN_REGEXP) return "domain-regexp";
     if (type == RULE_TYPE_APP) return "app";
     return NULL;
 }
@@ -66,6 +68,10 @@ static int parse_type(const char *text, size_t len, rule_type_t *out) {
         *out = RULE_TYPE_GEOSITE;
     else if (len == 5 && memcmp(text, "geoip", 5) == 0)
         *out = RULE_TYPE_GEOIP;
+    else if (len == 10 && memcmp(text, "domain-re2", 10) == 0)
+        *out = RULE_TYPE_DOMAIN_RE2;
+    else if (len == 13 && memcmp(text, "domain-regexp", 13) == 0)
+        *out = RULE_TYPE_DOMAIN_REGEXP;
     else if (len == 3 && memcmp(text, "app", 3) == 0)
         *out = RULE_TYPE_APP;
     else return -1;
@@ -156,6 +162,43 @@ static int parse_cidr(rule_t *rule, const char *text, size_t len) {
     return n > 0 && (size_t)n < sizeof rule->value ? 0 : -1;
 }
 
+/* each cell says whether the pattern so far ends here. no recursion or
+   backtracking on a subscription's pattern. a null domain only checks syntax */
+static int domain_regexp(const char *pattern, const char *domain) {
+    unsigned char ends[RULE_VALUE_MAX];
+    size_t n = domain ? strlen(domain) : 0;
+    const char *p = pattern;
+    int anchored = *p == '^';
+    if (anchored) ++p;
+    memset(ends, !anchored, n + 1);
+    ends[0] = 1;
+    if (!*p || *p == '$') return -1;
+    while (*p && *p != '$') {
+        char atom = *p++;
+        int any = atom == '.';
+        if (atom == '\\') {
+            if (*p++ != '.') return -1;
+            atom = '.';
+        } else if (!any && !(atom >= 'a' && atom <= 'z') &&
+                   !(atom >= '0' && atom <= '9') && atom != '-' && atom != '_') {
+            return -1;
+        }
+        int repeat = *p == '*' || *p == '+';
+        int optional = *p == '*' || *p == '?';
+        if (repeat || optional) ++p;
+        unsigned char previous = ends[0];
+        if (!optional) ends[0] = 0;
+        for (size_t i = 1; i <= n; ++i) {
+            unsigned char old = ends[i];
+            int hit = any || domain[i - 1] == atom;
+            ends[i] = (optional && old) || (hit && (previous || (repeat && ends[i - 1])));
+            previous = old;
+        }
+    }
+    if (*p) return p[1] ? -1 : ends[n];
+    return memchr(ends, 1, n + 1) != NULL;
+}
+
 rules_status_t rules_parse(const char *text, size_t len, rule_t *out) {
     if (!text || !out) return RULES_ERR_ARG;
     memset(out, 0, sizeof *out);
@@ -172,8 +215,22 @@ rules_status_t rules_parse(const char *text, size_t len, rule_t *out) {
     if (parse_type(type, type_len, &out->type) != 0) return RULES_ERR_TYPE;
     const char *value = second + 1;
     size_t value_len = left - type_len - 1;
+    if (out->type == RULE_TYPE_DOMAIN_RE2) {
+        if (!value_len || value_len >= sizeof out->value) return RULES_ERR_VALUE;
+        for (size_t i = 0; i < value_len; ++i)
+            if ((unsigned char)value[i] < 32 || value[i] == 127) return RULES_ERR_VALUE;
+        memcpy(out->value, value, value_len);
+        /* keep the linear matcher for the subset the embedded relay can run */
+        if (value_len <= 128 && domain_regexp(out->value, NULL) >= 0)
+            out->type = RULE_TYPE_DOMAIN_REGEXP;
+        return RULES_OK;
+    }
     if (value_len == 0 || memchr(value, ' ', value_len)) return RULES_ERR_VALUE;
-    if (out->type == RULE_TYPE_IP_CIDR) {
+    if (out->type == RULE_TYPE_DOMAIN_REGEXP) {
+        if (value_len > 128 || memchr(value, 0, value_len)) return RULES_ERR_VALUE;
+        memcpy(out->value, value, value_len);
+        if (domain_regexp(out->value, NULL) < 0) return RULES_ERR_VALUE;
+    } else if (out->type == RULE_TYPE_IP_CIDR) {
         if (parse_cidr(out, value, value_len) != 0) return RULES_ERR_VALUE;
     } else if (out->type == RULE_TYPE_GEOSITE || out->type == RULE_TYPE_GEOIP) {
         if (normalize_geo_tag(value, value_len, out->value, sizeof out->value) != 0)
@@ -264,6 +321,7 @@ rule_action_t ruleset_match_domain(ruleset_t *rules, const char *domain,
         switch (rule->type) {
             case RULE_TYPE_DOMAIN_SUFFIX: match = suffix_matches(normalized, rule->value); break;
             case RULE_TYPE_DOMAIN_KEYWORD: match = strstr(normalized, rule->value) != NULL; break;
+            case RULE_TYPE_DOMAIN_REGEXP: match = domain_regexp(rule->value, normalized) > 0; break;
             case RULE_TYPE_DOMAIN_FULL: match = strcmp(normalized, rule->value) == 0; break;
             case RULE_TYPE_GEOSITE: match = geo_site_match((const geo_site_t *)rule->geo, normalized); break;
             default: break;

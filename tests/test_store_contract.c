@@ -508,6 +508,7 @@ int main(void) {
         size_t sub_a = 0, sub_b = 0, saved_len = 0;
         routing_info_t info;
         const char profile[] = "{\"Name\":\"P\",\"GlobalProxy\":\"false\","
+            "\"RemoteDNSType\":\"udp\",\"RemoteDNSIP\":\"9.9.9.9\","
             "\"DirectSites\":[\"domain:direct.test\",\"geosite:ru\"],\"BlockIp\":[\"10.1.0.0/16\"],"
             "\"ProxySites\":[\"domain:via.test\"]}";
         store_init(&rs);
@@ -523,6 +524,10 @@ int main(void) {
            store_set_routing_active(&rs, (int)sub_a) == STORE_OK && rs.routing_active == (int)sub_a);
         ok("user rule", store_add_rule(&rs, "block domain-suffix user.test", 29, NULL) == STORE_OK);
 
+        static ruleset_t native;
+        ok("native rules reflect the selected profile without changing the running tunnel",
+           store_native_rules(&rs, &native) == STORE_OK && native.count == 5 &&
+           !strcmp(native.remote_dns, "9.9.9.9") && rs.rules.count == 1 && !rs.rules.remote_dns[0]);
         ok("apply", store_apply_routing(&rs, &info) == STORE_OK && info.rules == 4 &&
            rs.rules.count == 5 && rs.rules.fallback == RULE_ACTION_DIRECT);
         ok("profile rules tagged", rs.rules.entries[0].source == 0 && rs.rules.entries[1].source == (uint8_t)(sub_a + 1));
@@ -535,11 +540,11 @@ int main(void) {
            strcmp(store_sub_routing(&back, sub_a), profile) == 0 && back.routing_active == (int)sub_a &&
            back.rules.count == 1);
         ok("rebuilt after restart", store_apply_routing(&back, &info) == STORE_OK && back.rules.count == 5 &&
-           back.rules.fallback == RULE_ACTION_DIRECT);
+           back.rules.fallback == RULE_ACTION_DIRECT && !strcmp(back.rules.remote_dns, "9.9.9.9"));
 
         ok("switch off restores the fallback", store_set_routing_active(&rs, -1) == STORE_OK &&
            store_apply_routing(&rs, &info) == STORE_OK && rs.rules.count == 1 &&
-           rs.rules.fallback == RULE_ACTION_PROXY && info.rules == 0);
+           rs.rules.fallback == RULE_ACTION_PROXY && !rs.rules.remote_dns[0] && info.rules == 0);
         store_set_routing_active(&rs, (int)sub_a);
         store_apply_routing(&rs, NULL);
         ok("removing the subscription drops its profile", store_remove_sub(&rs, sub_a) == STORE_OK &&

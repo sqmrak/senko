@@ -323,13 +323,37 @@ int main(int argc, char **argv) {
         ruleset_init(&fr);
         assert(ruleset_add_text(&fr, "direct domain-full only.example", 31, NULL) == RULES_OK);
         assert(ruleset_add_text(&fr, "proxy domain-suffix via.example", 31, NULL) == RULES_OK);
+        const char *pattern = "block domain-regexp ^cdn.+\\.test$";
+        assert(ruleset_add_text(&fr, pattern, strlen(pattern), NULL) == RULES_OK);
         fr.fallback = RULE_ACTION_DIRECT;
         assert(senko_core_config_unsupported(&fr, NULL) == 0);
         root = render_rules(link, &fr, json, sizeof json);
         assert(strstr(json, "full:only.example") != NULL);
+        assert(strstr(json, "regexp:^cdn.+\\\\.test$") != NULL);
         const char *last_rule = strstr(json, "\"network\":\"tcp,udp\",\"outboundTag\":\"direct\"");
         assert(last_rule != NULL && last_rule > strstr(json, "domain:via.example"));
         cJSON_Delete(root);
+
+        fr.dns.host_count = 1;
+        strcpy(fr.dns.hosts[0].name, "host.example");
+        strcpy(fr.dns.hosts[0].ip, "9.9.9.9");
+        strcpy(fr.dns.remote_https, "https://dns.example/dns-query");
+        strcpy(fr.dns.domestic_https, "https://local.example/query");
+        const char *re = "direct domain-re2 ^(img|cdn)[0-9]{1,3}\\.example$";
+        assert(ruleset_add_text(&fr, re, strlen(re), NULL) == RULES_OK);
+        for (int fake = 0; fake <= 1; ++fake) {
+            fr.dns.fake = fake;
+            root = render_rules(link, &fr, json, sizeof json);
+            assert(strstr(json, "\"full:host.example\":\"9.9.9.9\""));
+            assert(strstr(json, "dns-out") && strstr(json, "regexp:^(img|cdn)"));
+            assert(fake ? strstr(json, "198.19.0.0/16") != NULL :
+                   (strstr(json, "dns.example") && strstr(json, "local.example")) != 0);
+            cJSON_Delete(root);
+            if (argc == 2 && !strcmp(argv[1], fake ? "--print-fakedns" : "--print-doh")) {
+                puts(json);
+                return 0;
+            }
+        }
 
         ruleset_init(&fr);
         assert(ruleset_add_text(&fr, "direct geosite ru", 17, NULL) == RULES_OK);

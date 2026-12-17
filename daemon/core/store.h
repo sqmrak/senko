@@ -149,6 +149,7 @@ store_status_t store_set_routing_active(store_t *st, int sub_index);
    called with the tunnel down, because the running tunnel reads the ruleset.
    info may be NULL; it stays zeroed when no profile is active */
 store_status_t store_apply_routing(store_t *st, routing_info_t *info);
+store_status_t store_native_rules(const store_t *st, ruleset_t *out);
 
 store_status_t store_add_rule(store_t *st, const char *text, size_t len,
                               size_t *out_index);

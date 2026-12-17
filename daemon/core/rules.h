@@ -18,6 +18,8 @@ typedef enum {
     RULE_TYPE_DOMAIN_FULL, /* the name itself, no subdomains */
     RULE_TYPE_GEOSITE,     /* value is a geo tag: a domain set from geosite.dat */
     RULE_TYPE_GEOIP,       /* value is a geo tag: an address set from geoip.dat */
+    RULE_TYPE_DOMAIN_REGEXP,
+    RULE_TYPE_DOMAIN_RE2,
     RULE_TYPE_APP          /* value is a bundle identifier; the flow's owner decides */
 } rule_type_t;
 
@@ -46,12 +48,31 @@ typedef struct {
     uint64_t hits __attribute__((aligned(8)));
 } rule_t;
 
+#define RULE_DNS_HOSTS_MAX 16
+
+typedef struct {
+    char name[254];
+    char ip[16];
+} rule_dns_host_t;
+
+typedef struct {
+    rule_dns_host_t hosts[RULE_DNS_HOSTS_MAX];
+    size_t host_count;
+    char remote_https[384];
+    char domestic_https[384];
+    int fake;
+    int invalid;
+} rule_dns_t;
+
 typedef struct {
     rule_t entries[RULESET_MAX_RULES];
     size_t count;
     /* what a flow that no rule names does. a routing profile with global proxy
        off sends it straight out; everything else sends it through the tunnel */
     rule_action_t fallback;
+    char remote_dns[16];
+    char domestic_dns[16];
+    rule_dns_t dns;
 } ruleset_t;
 
 typedef enum {
@@ -63,6 +84,10 @@ typedef enum {
     RULES_ERR_FULL = -5,
     RULES_ERR_RANGE = -6
 } rules_status_t;
+
+static inline int ruleset_needs_dns_core(const ruleset_t *rules) {
+    return rules && (rules->dns.host_count || rules->dns.fake || rules->dns.remote_https[0] || rules->dns.domestic_https[0]);
+}
 
 void ruleset_init(ruleset_t *rules);
 rules_status_t rules_parse(const char *text, size_t len, rule_t *out);

@@ -38,6 +38,7 @@ typedef struct {
 
 typedef struct {
     tun_flow_key_t key; /* the app's query, answered on its own tuple */
+    uint64_t association;
     uint8_t id[2];
     dns_question_t question;
     rule_action_t action;
@@ -126,7 +127,10 @@ static void close_association(tun_udp_t *udp, association_t *assoc) {
     if (assoc->fd >= 0) close(assoc->fd);
     free(assoc->session);
     /* no answer can reach the queries it carried any more */
-    if (assoc->kind == ASSOC_DNS) memset(udp->dns, 0, sizeof udp->dns);
+    if (assoc->kind == ASSOC_DNS) {
+        for (size_t i = 0; i < TUN_UDP_DNS_PENDING; ++i)
+            if (udp->dns[i].association == assoc->tag) udp->dns[i].used = 0;
+    }
     memset(assoc, 0, sizeof *assoc);
     assoc->fd = -1;
 }
@@ -161,7 +165,7 @@ static int reply_to(tun_udp_t *udp, const tun_flow_key_t *key,
     return -1;
 }
 
-static int remember_dns(tun_udp_t *udp, const tun_flow_key_t *key,
+static int remember_dns(tun_udp_t *udp, uint64_t tag, const tun_flow_key_t *key,
                         const uint8_t *payload, size_t payload_len,
                         const dns_question_t *question, rule_action_t action) {
     if (payload_len < 2) return -1;
@@ -169,6 +173,7 @@ static int remember_dns(tun_udp_t *udp, const tun_flow_key_t *key,
     for (size_t i = 0; i < TUN_UDP_DNS_PENDING; ++i) {
         dns_pending_t *pending = &udp->dns[i];
         if (pending->used && now - pending->sent_ms < TUN_UDP_DNS_WAIT_MS) continue;
+        pending->association = tag;
         pending->used = 1;
         pending->key = *key;
         pending->id[0] = payload[0];
@@ -182,7 +187,7 @@ static int remember_dns(tun_udp_t *udp, const tun_flow_key_t *key,
 }
 
 /* the answer goes back only to the query with the same id and question */
-static dns_pending_t *take_dns_reply(tun_udp_t *udp, const uint8_t *payload,
+static dns_pending_t *take_dns_reply(tun_udp_t *udp, uint64_t tag, const uint8_t *payload,
                                      size_t payload_len) {
     dns_question_t question;
     dns_response_info_t info;
@@ -192,7 +197,7 @@ static dns_pending_t *take_dns_reply(tun_udp_t *udp, const uint8_t *payload,
         return NULL;
     for (size_t i = 0; i < TUN_UDP_DNS_PENDING; ++i) {
         dns_pending_t *pending = &udp->dns[i];
-        if (!pending->used || pending->id[0] != payload[0] ||
+        if (!pending->used || pending->association != tag || pending->id[0] != payload[0] ||
             pending->id[1] != payload[1] ||
             pending->question.type != question.type ||
             pending->question.class_code != question.class_code ||
@@ -208,7 +213,7 @@ static void deliver(tun_udp_t *udp, association_t *assoc,
                     const uint8_t *payload, size_t len,
                     const vless_dest_t *source) {
     if (assoc->kind == ASSOC_DNS) {
-        dns_pending_t *pending = take_dns_reply(udp, payload, len);
+        dns_pending_t *pending = take_dns_reply(udp, assoc->tag, payload, len);
         if (!pending) {
             ++udp->stats.invalid_responses;
             set_error(udp, "the proxy returned DNS with no matching outstanding query");
@@ -514,13 +519,17 @@ static int answer_locally(tun_udp_t *udp, const tun_flow_key_t *key,
 }
 
 static association_t *find_association(tun_udp_t *udp, assoc_kind_t kind,
+                                       const vless_dest_t *remote,
                                        const tun_flow_key_t *key) {
     for (size_t i = 0; i < TUN_UDP_ASSOC_MAX; ++i) {
         association_t *candidate = &udp->associations[i];
         if (candidate->state == UDP_FREE) continue;
         /* resolvers send each query from a fresh port; one association per
            port would spend a server connection on every lookup */
-        if (kind == ASSOC_DNS && candidate->kind == ASSOC_DNS) return candidate;
+        if (kind == ASSOC_DNS && candidate->kind == ASSOC_DNS &&
+            candidate->remote.atyp == remote->atyp &&
+            !memcmp(candidate->remote.host_addr, remote->host_addr, sizeof remote->host_addr))
+            return candidate;
         if (kind != ASSOC_DNS && candidate->kind == kind &&
             key_equal(&candidate->key, key))
             return candidate;
@@ -563,6 +572,11 @@ static int on_udp(void *ctx, const tun_flow_key_t *key,
         remote.atyp = udp->config.dns_upstream_len == 4 ? VLESS_ADDR_IPV4 : VLESS_ADDR_IPV6;
         memset(remote.host_addr, 0, sizeof remote.host_addr);
         memcpy(remote.host_addr, udp->config.dns_upstream, udp->config.dns_upstream_len);
+        if (dns_action == RULE_ACTION_DIRECT && policy && policy->rules && policy->rules->domestic_dns[0]) {
+            remote.atyp = VLESS_ADDR_IPV4;
+            if (inet_pton(AF_INET, policy->rules->domestic_dns, remote.host_addr) != 1)
+                return refuse(udp, "invalid domestic DNS address");
+        }
     } else {
         char why[96];
         rule_action_t action = tun_policy_flow_from(policy, key, now_seconds(), why, sizeof why);
@@ -580,14 +594,14 @@ static int on_udp(void *ctx, const tun_flow_key_t *key,
         } else {
             kind = ASSOC_PROXY;
         }
-        if (!find_association(udp, kind, key))
+        if (!find_association(udp, kind, &remote, key))
             trace_verdict(key, kind == ASSOC_DIRECT ? "direct" : "proxy", why);
     }
 
     if (kind != ASSOC_DIRECT && !udp->opener_running)
         return refuse(udp, "this tunnel carries no datagram through a server");
 
-    association_t *assoc = find_association(udp, kind, key);
+    association_t *assoc = find_association(udp, kind, &remote, key);
     int fresh = assoc == NULL;
     if (fresh) {
         for (size_t i = 0; i < TUN_UDP_ASSOC_MAX; ++i)
@@ -609,7 +623,7 @@ static int on_udp(void *ctx, const tun_flow_key_t *key,
         assoc->state = UDP_OPENING;
         assoc->opened_ms = senko_now_ms();
     }
-    if (kind == ASSOC_DNS && remember_dns(udp, key, payload, len, &question, dns_action) != 0) {
+    if (kind == ASSOC_DNS && remember_dns(udp, assoc->tag, key, payload, len, &question, dns_action) != 0) {
         if (fresh) close_association(udp, assoc);
         return refuse(udp, "the bounded DNS query table is full");
     }

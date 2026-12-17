@@ -10,6 +10,7 @@
 #include "b64.h"
 #include "config.h"
 #include "happ.h"
+#include "net_safe.h"
 #include "third_party/cJSON.h"
 
 
@@ -200,8 +201,78 @@ static routing_status_t parse_root(const char *json, size_t len, cJSON **out) {
     return ROUTING_OK;
 }
 
+/* an encrypted resolver must never fall back to plaintext at its bootstrap ip */
+static void read_dns(const cJSON *root, const char *type_key, const char *ip_key,
+                     char *dst, size_t cap) {
+    const char *type = string_of(cJSON_GetObjectItem(root, type_key));
+    const char *ip = string_of(cJSON_GetObjectItem(root, ip_key));
+    struct in_addr addr;
+    if (!type || strcasecmp(type, "udp") || !ip || inet_pton(AF_INET, ip, &addr) != 1)
+        return;
+    if (!net_ipv4_public(ntohl(addr.s_addr))) return;
+    snprintf(dst, cap, "%s", ip);
+}
+
+static int read_https(const cJSON *root, const char *type_key, const char *domain_key,
+                      const char *ip_key, char *out, size_t cap) {
+    const char *type = string_of(cJSON_GetObjectItem(root, type_key));
+    if (!type || !*type || !strcasecmp(type, "udp")) return 0;
+    if (strcasecmp(type, "doh") && strcasecmp(type, "https")) return -1;
+    const char *host = string_of(cJSON_GetObjectItem(root, domain_key));
+    if (!host || !*host) host = string_of(cJSON_GetObjectItem(root, ip_key));
+    if (!host || !*host) return -1;
+    if (!strncasecmp(host, "https://", 8)) host += 8;
+    const char *path = strchr(host, '/');
+    size_t n = path ? (size_t)(path - host) : strlen(host);
+    char name[254];
+    if (!n || n >= sizeof name) return -1;
+    memcpy(name, host, n);
+    name[n] = 0;
+    if (!cfg_sni_text_ok(name)) return -1;
+    struct in_addr addr;
+    if (inet_pton(AF_INET, name, &addr) == 1) {
+        if (!net_ipv4_public(ntohl(addr.s_addr))) return -1;
+    } else if (!strchr(name, '.') || strspn(name, "0123456789.") == n) return -1;
+    if (!path) path = "/dns-query";
+    for (const char *p = path; *p; ++p)
+        if ((unsigned char)*p <= 32 || (unsigned char)*p >= 127 || strchr("#\\", *p)) return -1;
+    int len = snprintf(out, cap, "https://%s%s", name, path);
+    return len > 0 && (size_t)len < cap ? 0 : -1;
+}
+
+static int read_hosts(const cJSON *hosts, rule_dns_t *dns) {
+    if (!hosts || cJSON_IsNull(hosts)) return 0;
+    if (!cJSON_IsObject(hosts)) return -1;
+    for (const cJSON *item = hosts->child; item; item = item->next) {
+        const char *ip = string_of(item);
+        struct in_addr addr;
+        if (dns->host_count == RULE_DNS_HOSTS_MAX || !cfg_sni_text_ok(item->string) ||
+            !ip || inet_pton(AF_INET, ip, &addr) != 1 || !net_ipv4_public(ntohl(addr.s_addr)))
+            return -1;
+        for (size_t i = 0; i < dns->host_count; ++i)
+            if (!strcasecmp(item->string, dns->hosts[i].name)) return -1;
+        rule_dns_host_t *h = &dns->hosts[dns->host_count++];
+        snprintf(h->name, sizeof h->name, "%s", item->string);
+        snprintf(h->ip, sizeof h->ip, "%s", ip);
+    }
+    return 0;
+}
+
 static void read_info(const cJSON *root, routing_info_t *info) {
     memset(info, 0, sizeof *info);
+    read_dns(root, "RemoteDNSType", "RemoteDNSIP", info->remote_dns, sizeof info->remote_dns);
+    read_dns(root, "DomesticDNSType", "DomesticDNSIP", info->domestic_dns, sizeof info->domestic_dns);
+    rule_dns_t *dns = &info->dns;
+    dns->invalid = read_https(root, "RemoteDNSType", "RemoteDNSDomain", "RemoteDNSIP",
+                              dns->remote_https, sizeof dns->remote_https) ||
+                   read_https(root, "DomesticDNSType", "DomesticDNSDomain", "DomesticDNSIP",
+                              dns->domestic_https, sizeof dns->domestic_https);
+    const cJSON *fake = cJSON_GetObjectItem(root, "FakeDNS");
+    const char *flag = string_of(fake);
+    dns->fake = cJSON_IsTrue(fake) || (flag && (!strcasecmp(flag, "true") || !strcmp(flag, "1")));
+    if (read_hosts(cJSON_GetObjectItem(root, "DnsHosts"), dns) ||
+        (dns->host_count && !dns->fake && !dns->remote_https[0] && !dns->domestic_https[0] &&
+         !info->remote_dns[0] && !info->domestic_dns[0])) dns->invalid = 1;
     info->global_proxy = 1;
     const char *name = string_of(cJSON_GetObjectItem(root, "Name"));
     if (name) snprintf(info->name, sizeof info->name, "%s", name);
@@ -277,11 +348,14 @@ static int entry_line(int is_ip, rule_action_t action, const char *entry,
     } else if (has_prefix(entry, n, "full:")) {
         type = "domain-full";
         value = entry + 5;
+    } else if (has_prefix(entry, n, "regexp:")) {
+        type = "domain-re2";
+        value = entry + 7;
     } else if (has_prefix(entry, n, "keyword:")) {
         type = "domain-keyword";
         value = entry + 8;
     } else if (strchr(entry, ':')) {
-        return -1; /* regexp:, ext:, dotless:, geoip: in a site list */
+        return -1; /* ext:, dotless:, geoip: in a site list */
     } else {
         /* a bare name is a substring match in xray, and the profile was written
            for xray */
