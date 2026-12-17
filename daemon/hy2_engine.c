@@ -2,6 +2,7 @@
 
 #include "hy2_engine.h"
 #include "core/hy2_proto.h"
+#include "core/hy2_brutal.h"
 #include "core/senko_time.h"
 
 #include <errno.h>
@@ -152,6 +153,8 @@ struct hy2_engine {
     int64_t auth_stream;
     int handshake_done;
     int auth_done;
+    uint64_t peer_rate;
+    hy2_brutal_t brutal;
     int64_t attempt_deadline_ms;
     hy2_stream_t streams[HY2_STREAMS_MAX];
     size_t round_robin;
@@ -489,13 +492,25 @@ static int h3_deferred_consume(nghttp3_conn *conn, int64_t stream_id, size_t con
     return h3_recv_data(conn, stream_id, NULL, consumed, user, stream_user);
 }
 
+void hy2_enable_brutal(ngtcp2_conn *conn, uint64_t rate);
+
+hy2_brutal_t *hy2_brutal_state(void *engine) {
+    return &((hy2_engine_t *)engine)->brutal;
+}
+
 static int h3_recv_header(nghttp3_conn *conn, int64_t stream_id, int32_t token,
                           nghttp3_rcbuf *name, nghttp3_rcbuf *value, uint8_t flags,
                           void *user, void *stream_user) {
-    (void)conn; (void)name; (void)flags; (void)stream_user;
+    (void)conn; (void)flags; (void)stream_user;
     hy2_engine_t *e = user;
-    if (stream_id != e->auth_stream || token != NGHTTP3_QPACK_TOKEN__STATUS) return 0;
+    if (stream_id != e->auth_stream) return 0;
     nghttp3_vec v = nghttp3_rcbuf_get_buf(value);
+    if (token != NGHTTP3_QPACK_TOKEN__STATUS) {
+        nghttp3_vec key = nghttp3_rcbuf_get_buf(name);
+        if (key.len == 14 && !memcmp(key.base, "hysteria-cc-rx", 14))
+            e->peer_rate = hy2_peer_rate(v.base, v.len);
+        return 0;
+    }
     if (v.len == 3 && memcmp(v.base, "233", 3) == 0) {
         e->auth_done = 1;
         return 0;
@@ -554,7 +569,8 @@ static int h3_start(hy2_engine_t *e) {
         detail_set(e, "the authentication stream could not open");
         return -1;
     }
-    static const uint8_t rx_rate[] = "0";
+    char rx_rate[24];
+    snprintf(rx_rate, sizeof rx_rate, "%llu", (unsigned long long)e->config.receive_rate);
     nghttp3_nv headers[] = {
         { (const uint8_t *)":method", (const uint8_t *)"POST", 7, 4, NGHTTP3_NV_FLAG_NONE },
         { (const uint8_t *)":scheme", (const uint8_t *)"https", 7, 5, NGHTTP3_NV_FLAG_NONE },
@@ -563,7 +579,7 @@ static int h3_start(hy2_engine_t *e) {
         { (const uint8_t *)HY2_AUTH_HEADER, (const uint8_t *)e->auth, sizeof HY2_AUTH_HEADER - 1,
           strlen(e->auth), NGHTTP3_NV_FLAG_NO_COPY_NAME | NGHTTP3_NV_FLAG_NEVER_INDEX },
         /* zero asks the server for bbr, since the client states no rate */
-        { (const uint8_t *)"hysteria-cc-rx", rx_rate, 14, 1, NGHTTP3_NV_FLAG_NONE },
+        { (const uint8_t *)"hysteria-cc-rx", (const uint8_t *)rx_rate, 14, strlen(rx_rate), NGHTTP3_NV_FLAG_NONE },
     };
     if (nghttp3_conn_submit_request(e->h3, e->auth_stream, headers,
                                     sizeof headers / sizeof headers[0], NULL, NULL) != 0) {
@@ -763,6 +779,8 @@ static void conn_drop(hy2_engine_t *e, int graceful, int abort_streams) {
     e->udp_fd = -1;
     e->handshake_done = 0;
     e->auth_done = 0;
+    e->peer_rate = 0;
+    memset(&e->brutal, 0, sizeof e->brutal);
     e->auth_stream = -1;
     e->conn_dead = 0;
 }
@@ -866,7 +884,7 @@ static int conn_open(hy2_engine_t *e, size_t index) {
     ngtcp2_settings settings;
     ngtcp2_settings_default(&settings);
     settings.initial_ts = now_ts();
-    settings.cc_algo = NGTCP2_CC_ALGO_BBR;
+    settings.cc_algo = e->config.reno ? NGTCP2_CC_ALGO_RENO : NGTCP2_CC_ALGO_BBR;
     /* path mtu discovery needs the dont fragment bit, which ios 5 sockets
        cannot set, so the 1200 byte minimum stays */
     settings.no_pmtud = 1;
@@ -879,7 +897,7 @@ static int conn_open(hy2_engine_t *e, size_t index) {
     params.initial_max_data = HY2_CONN_WINDOW;
     params.initial_max_streams_bidi = 0;
     params.initial_max_streams_uni = 16;
-    params.max_idle_timeout = (ngtcp2_duration)HY2_IDLE_TIMEOUT_MS * NGTCP2_MILLISECONDS;
+    params.max_idle_timeout = (ngtcp2_duration)(e->config.idle_ms ? e->config.idle_ms : HY2_IDLE_TIMEOUT_MS) * NGTCP2_MILLISECONDS;
     params.active_connection_id_limit = 4;
     e->path.local.addr = (ngtcp2_sockaddr *)&e->local;
     e->path.local.addrlen = e->local_len;
@@ -893,7 +911,7 @@ static int conn_open(hy2_engine_t *e, size_t index) {
         return -1;
     }
     ngtcp2_conn_set_tls_native_handle(e->conn, e->octx);
-    ngtcp2_conn_set_keep_alive_timeout(e->conn, (ngtcp2_duration)HY2_KEEPALIVE_MS * NGTCP2_MILLISECONDS);
+    ngtcp2_conn_set_keep_alive_timeout(e->conn, (ngtcp2_duration)(e->config.keepalive_ms ? e->config.keepalive_ms : HY2_KEEPALIVE_MS) * NGTCP2_MILLISECONDS);
     e->attempt_deadline_ms = senko_now_ms() + e->attempt_ms;
     e->last_rx_ms = senko_now_ms();
     e->refused = 0;
@@ -937,6 +955,11 @@ static int flush_packets(hy2_engine_t *e) {
     ngtcp2_pkt_info info;
     ngtcp2_tstamp ts = now_ts();
     size_t written = 0;
+    if (e->auth_done && !e->brutal.rate && e->config.upload_rate) {
+        e->brutal.rate = hy2_upload_rate(e->config.upload_rate, e->peer_rate, e->config.force_brutal);
+        if (e->brutal.rate) hy2_enable_brutal(e->conn, e->brutal.rate);
+    }
+    size_t budget = e->brutal.rate ? ngtcp2_conn_get_send_quantum2(e->conn) : SIZE_MAX;
     ++e->flush_gen;
     e->more_to_send = 0;
     for (size_t burst = 0; burst < HY2_WRITE_BURST; ++burst) {
@@ -1017,6 +1040,8 @@ static int flush_packets(hy2_engine_t *e) {
         if (n == 0) break;
         packet_send(e, packet, (size_t)n);
         ++written;
+        if ((size_t)n >= budget) break;
+        budget -= (size_t)n;
         if (burst + 1 == HY2_WRITE_BURST) e->more_to_send = 1;
     }
     if (written) ngtcp2_conn_update_pkt_tx_time(e->conn, ts);

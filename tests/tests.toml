@@ -2252,3 +2252,7 @@ run = ["python3", "test_launchd_install.py"]
 cwd = "tests"
 inputs = ["tests/*.py", "tests/*.inc", "packaging/DEBIAN/*", "packaging/var/jb/usr/lib/senko/launchd.sh", "app/text/emoji.pack"]
 
+[test.hy2_brutal]
+src = ["tests/test_hy2_brutal.c"]
+cflags = ["-std=c99", "-O2", "-Idaemon/core"]
+cwd = "tests"

@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/time.h>
 #include <time.h>
 #include <fcntl.h>
@@ -463,6 +464,13 @@ static int hysteria_engine_start(utun_backend_t *backend, const vl_server_t *ser
     config.sni = server->sni;
     config.peer_host = server->host;
     config.auth = server->pass;
+    config.receive_rate = server->brutal_down;
+    config.force_brutal = !strcasecmp(server->congestion, "force-brutal");
+    if (!server->congestion[0] || config.force_brutal || !strcasecmp(server->congestion, "brutal"))
+        config.upload_rate = server->brutal_up;
+    config.idle_ms = server->idle_seconds * 1000u;
+    config.keepalive_ms = server->keepalive_seconds * 1000u;
+    config.reno = !strcasecmp(server->congestion, "reno");
     config.pin_sha256 = server->pin_sha256;
     if (server->obfs[0] && strcmp(server->obfs, "none") != 0)
         config.obfs_password = server->obfs_password;

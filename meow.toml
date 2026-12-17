@@ -216,7 +216,7 @@ needs = ["lwip", "openssl-${slice}", "quic"]
 output = "build/${slice}/senkod"
 cflags = ["-std=c99", "-Wall", "-Wextra", "-O2", "-DSENKO_RELEASE", "-fmacro-prefix-map=daemon/=",
           "-Idaemon/core", "-Idaemon/core/third_party", "-Idaemon",
-          "-I${OSSL}/include", "-I${QUIC}/include",
+          "-I${OSSL}/include", "-I${QUIC}/include", "-idirafter", "${SENKO_NGTCP2_SRC}/lib",
           "-Idaemon/lwip_port", "-Idaemon/third_party/lwip/src/include"]
 # static openssl and quic keep the runtime dependency limited to libsystem, and
 # dead_strip drops unreachable archive code so both slices stay small
@@ -354,6 +354,7 @@ files = [
   "daemon/tun_tcp.c",
   "daemon/tun_udp.c",
   "daemon/hy2_engine.c",
+  "daemon/hy2_cc.c",
   "daemon/utun_device.c",
   "daemon/utun_route.c",
   "daemon/vpn_conflict.c",

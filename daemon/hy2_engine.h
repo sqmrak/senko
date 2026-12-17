@@ -33,6 +33,10 @@ typedef struct {
     const char *pin_sha256;         /* leaf certificate sha-256 in hex, or empty */
     const char *obfs_password;      /* salamander key, or empty for none */
     const char *ca_file;            /* trust roots for the unpinned case */
+    uint64_t receive_rate, upload_rate;
+    int force_brutal;
+    unsigned idle_ms, keepalive_ms;
+    int reno;
     int connect_timeout_ms;         /* one dial waits at most this long */
 } hy2_engine_config_t;
 
