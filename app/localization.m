@@ -1571,6 +1571,8 @@ static NSString * const kGatePrefix = @"subscription refused this device: ";
 /* the daemon keeps its english reasons for logs; only known sentences are translated */
 static NSString *SenkoNetworkErrorTextForLanguage(NSString *text, NSInteger language) {
     static NSString * const messages[][3] = {
+        { @"the connection closed before the VLESS check received an answer", @"Соединение закрылось до ответа на проверку VLESS.", @"连接在收到 VLESS 检测响应前已关闭。" },
+        { @"the connection ended before a valid HTTP/2 response arrived", @"Соединение прервалось до получения корректного ответа HTTP/2.", @"连接在收到有效的 HTTP/2 响应前已中断。" },
         { @"the server did not open the chosen transport: check the path, host and transport type", @"Сервер не открыл выбранный транспорт. Проверьте путь, Host и тип транспорта.", @"服务器未建立所选传输连接。请检查路径、Host 和传输类型。" },
         { @"this device could not open the connection: restart Senko and check System Logs", @"Устройство не смогло открыть соединение. Перезапустите Senko и проверьте системные логи.", @"设备无法建立连接。请重启 Senko 并查看系统日志。" },
         { @"this device has no network route to the server: check the internet connection", @"Нет сетевого соединения с сервером. Проверьте доступ к интернету.", @"设备无法访问服务器。请检查网络连接。" },

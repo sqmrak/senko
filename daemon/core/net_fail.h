@@ -27,6 +27,7 @@ typedef enum {
     NET_FAIL_TRANSPORT,         /* the chosen transport did not establish */
     NET_FAIL_TLS,               /* another tls failure */
     NET_FAIL_REALITY,           /* the server answered as its camouflage site */
+    NET_FAIL_HTTP2,             /* stopped before the first http/2 response */
     NET_FAIL_HTTP_STATUS,       /* value: the http status of the upgrade or stream */
     NET_FAIL_GRPC_STATUS,       /* value: the grpc status */
     NET_FAIL_ENCRYPTION         /* value: a vlc_status_t of the vless encryption layer */

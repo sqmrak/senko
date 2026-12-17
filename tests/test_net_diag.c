@@ -22,6 +22,9 @@ int main(void) {
         net_diag_text(&d, text, sizeof text);
         assert(strstr(text, cases[i].word));
     }
+    d.transport.kind = NET_FAIL_HTTP2;
+    net_diag_text(&d, text, sizeof text);
+    assert(strstr(text, "HTTP/2") && !strstr(text, "UUID"));
     d.transport.kind = NET_FAIL_CERT_NAME;
     net_diag_text(&d, text, sizeof text); assert(strstr(text, "SNI"));
     d.transport.kind = NET_FAIL_CERT_EXPIRED;
@@ -39,6 +42,9 @@ int main(void) {
     net_diag_text(&d, text, sizeof text); assert(!strstr(text, "appears"));
     d.clock_offset_s = 121;
     net_diag_text(&d, text, sizeof text); assert(strstr(text, "appears"));
+    d.proto = VL_PROTO_VLESS;
+    net_diag_text(&d, text, sizeof text);
+    assert(strstr(text, "VLESS") && !strstr(text, "UUID"));
     d.stage = NET_DIAG_NOT_PROXIED; d.http_status = 503;
     net_diag_text(&d, text, sizeof text); assert(strstr(text, "HTTP 503") && !strstr(text, "website instead"));
     d.stage = NET_DIAG_ANSWER; d.answer = SESS_FAIL_DECRYPT; d.proto = VL_PROTO_SHADOWSOCKS;

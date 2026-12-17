@@ -31,6 +31,7 @@ static const char g_peer[] = "203.0.113.10";
 typedef struct {
     int sv[2];
     void *th;
+    net_fail_t fail;
     uint8_t client_out[8192];
     size_t client_len;
 } grpc_test_t;
@@ -45,6 +46,7 @@ static int start_mode(grpc_test_t *t, const uint8_t *fx, size_t fx_len,
 
     transport_tls_cfg_t cfg;
     memset(&cfg, 0, sizeof cfg);
+    cfg.fail = &t->fail;
     cfg.path = g_path;
     cfg.ws_host = g_host;
     cfg.xhttp_mode = mode;
@@ -150,7 +152,55 @@ static void run(const char *name, const uint8_t *fx, size_t fx_len,
     stop(&t);
 }
 
+static void check_alpn(const transport_vt_t *vt, const char *mode, int h2) {
+    int pair[2];
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair) != 0) {
+        ok("tls socket pair", 0);
+        return;
+    }
+    nonblock(pair[0]);
+    nonblock(pair[1]);
+    transport_tls_cfg_t cfg = {0};
+    cfg.sni = g_host;
+    cfg.xhttp_mode = mode;
+    cfg.path = g_path;
+    cfg.shared_ctx = transport_tls_shared_create(&cfg);
+    void *handle = vt->open(pair[0], &cfg);
+    ok("open with shared roots", handle && cfg.shared_ctx);
+    if (handle) {
+        uint8_t hello[8192];
+        vt->write(handle, (const uint8_t *)"x", 1);
+        ssize_t n = read(pair[1], hello, sizeof hello);
+        /* ALPN extension with exactly one protocol in its list */
+        const char *ext = h2 ? "\x00\x10\x00\x05\x00\x03\x02h2"
+                             : "\x00\x10\x00\x0b\x00\x09\x08http/1.1";
+        size_t len = h2 ? 9 : 15;
+        int found = 0;
+        for (size_t i = 0; n > 0 && i + len <= (size_t)n; ++i)
+            if (!memcmp(hello + i, ext, len)) found = 1;
+        ok(h2 ? "http/2 client advertises h2" : "http/1 client keeps http/1.1", found);
+        vt->close(handle);
+    }
+    transport_tls_shared_destroy(cfg.shared_ctx);
+    close(pair[0]);
+    close(pair[1]);
+}
+
 int main(void) {
+    check_alpn(&transport_xhttp_tls, "grpc", 1);
+    check_alpn(&transport_xhttp_tls, "stream-one", 1);
+    check_alpn(&transport_tls, NULL, 0);
+    {
+        grpc_test_t t;
+        ok("start early close", start(&t, NULL, 0) == 0);
+        shutdown(t.sv[1], SHUT_WR);
+        uint8_t buf[8];
+        size_t total;
+        ok("close before headers", drain(&t, buf, sizeof buf, &total) == TRANSPORT_EOF &&
+           t.fail.kind == NET_FAIL_HTTP2);
+        stop(&t);
+    }
+
 /* request side: strict serviceName, path and authority separation */
     {
         grpc_test_t t;

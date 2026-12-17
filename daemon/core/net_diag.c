@@ -116,6 +116,9 @@ static void transport_text(const net_diag_t *d, char *out, size_t cap) {
             snprintf(out, cap, "REALITY did not accept the connection: "
                      "check the public key, the short id and the SNI");
         return;
+    case NET_FAIL_HTTP2:
+        snprintf(out, cap, "the connection ended before a valid HTTP/2 response arrived");
+        return;
     case NET_FAIL_HTTP_STATUS:
         if (v == 404)
             snprintf(out, cap, "the server has no such path (HTTP 404): check the path");
@@ -180,7 +183,9 @@ void net_diag_text(const net_diag_t *d, char *out, size_t cap) {
         transport_text(d, out, cap);
         return;
     case NET_DIAG_CLOSED:
-        if (vmess && clock_off(d))
+        if (d->proto == VL_PROTO_VLESS)
+            snprintf(out, cap, "the connection closed before the VLESS check received an answer");
+        else if (vmess && clock_off(d))
             net_diag_clock_text(d->clock_offset_s, out, cap);
         else if (vmess && !d->clock_known)
             snprintf(out, cap, "the server closed the request without an answer: "

@@ -103,6 +103,7 @@ static int tx_append(xh_t *h, const uint8_t *p, size_t n) {
 /* record the failure at the owning boundary and fail the connection */
 static int h2_fail(xh_t *h, const char *reason) {
     if (h->state == XH_ST_FAIL) return TRANSPORT_ERR;
+    if (!h->saw_status) net_fail_note(h->fail, NET_FAIL_HTTP2, 0);
     snprintf(h->last_err, sizeof h->last_err, "%s", reason);
     fprintf(stderr, "senkod: http2: %s\n", reason);
     h->state = XH_ST_FAIL;
@@ -279,6 +280,8 @@ static int flush_tx(xh_t *h) {
                                  h->tx_len - h->tx_off);
         if (w > 0) { h->tx_off += (size_t)w; continue; }
         if (w == 0) return TRANSPORT_WANT_WRITE;
+        if (!h->saw_status && (w == TRANSPORT_ERR || w == TRANSPORT_EOF))
+            net_fail_note(h->fail, NET_FAIL_HTTP2, 0);
         return w;
     }
     h->tx_len = h->tx_off = 0;
@@ -591,10 +594,10 @@ static int pump_rx(xh_t *h) {
         int r = h->sub_vt->read(h->sub_h, h->rx + h->rx_len,
                                 sizeof h->rx - h->rx_len);
         if (r > 0) h->rx_len += (size_t)r;
-        else if (r == TRANSPORT_EOF) return TRANSPORT_EOF;
-        else if (r < 0 && r != TRANSPORT_WANT_READ && r != TRANSPORT_WANT_WRITE)
+        else if (r < 0 && r != TRANSPORT_WANT_READ && r != TRANSPORT_WANT_WRITE) {
+            if (!h->saw_status) net_fail_note(h->fail, NET_FAIL_HTTP2, 0);
             return r;
-        else if (r < 0 && h->rx_len == 0) return r;
+        } else if (r < 0 && h->rx_len == 0) return r;
     }
     return process_frames(h);
 }
@@ -752,7 +755,9 @@ static void *xh_open_tcp(int fd, const transport_tls_cfg_t *cfg) {
     return xh_open_common(fd, cfg, &transport_tcp, 0);
 }
 static void *xh_open_tls(int fd, const transport_tls_cfg_t *cfg) {
-    return xh_open_common(fd, cfg, &transport_tls, 1);
+    transport_tls_cfg_t tls = cfg ? *cfg : (transport_tls_cfg_t){0};
+    tls.http2 = 1;
+    return xh_open_common(fd, &tls, &transport_tls, 1);
 }
 static void *xh_open_reality(int fd, const transport_tls_cfg_t *cfg) {
     return xh_open_common(fd, cfg, &transport_reality, 1);

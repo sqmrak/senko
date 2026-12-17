@@ -36,6 +36,7 @@ typedef struct {
 /* where the transport records why the server failed. caller owned and NULL in
    the relays; handles keep the pointer, so it has to outlive them */
     net_fail_t *fail;
+    int http2;
 } transport_tls_cfg_t;
 
 transport_tls_shared_t *transport_tls_shared_create(const transport_tls_cfg_t *cfg);

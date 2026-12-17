@@ -86,7 +86,10 @@ static SSL_CTX *tls_context_new(const transport_tls_cfg_t *cfg) {
 
     /* h2 alpn would send binary frames into the http/1 handlers */
     static const unsigned char alpn[] = "\x08http/1.1";
-    SSL_CTX_set_alpn_protos(ctx, alpn, sizeof alpn - 1);
+    if (SSL_CTX_set_alpn_protos(ctx, alpn, sizeof alpn - 1) != 0) {
+        SSL_CTX_free(ctx);
+        return NULL;
+    }
     SSL_CTX_set_ciphersuites(ctx,
         "TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256");
     SSL_CTX_set1_groups_list(ctx, "X25519:P-256:P-384");
@@ -148,7 +151,10 @@ static void *tls_open(int fd, const transport_tls_cfg_t *cfg) {
     h->ssl = SSL_new(h->ctx);
     if (!h->ssl) { SSL_CTX_free(h->ctx); OPENSSL_free(h); return NULL; }
 
-    if (SSL_set_fd(h->ssl, fd) != 1) {
+    /* the shared context also serves http/1. only override this connection */
+    static const unsigned char h2[] = "\x02h2";
+    if ((cfg && cfg->http2 && SSL_set_alpn_protos(h->ssl, h2, sizeof h2 - 1) != 0) ||
+        SSL_set_fd(h->ssl, fd) != 1) {
         SSL_free(h->ssl); SSL_CTX_free(h->ctx); OPENSSL_free(h);
         return NULL;
     }
