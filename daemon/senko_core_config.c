@@ -205,7 +205,8 @@ static int append_outbound(json_out_t *j, const vl_server_t *s,
         append_raw(j, "},\"hysteriaSettings\":{\"version\":2,\"auth\":");
         append_string(j, s->pass);
         append_raw(j, "}");
-        if ((s->obfs[0] && strcmp(s->obfs, "none") != 0) || s->port_hop[0]) {
+        int quic = s->brutal_up || s->brutal_down || s->idle_seconds || s->keepalive_seconds || s->congestion[0];
+        if ((s->obfs[0] && strcmp(s->obfs, "none") != 0) || s->port_hop[0] || quic) {
             int need_comma = 0;
             append_raw(j, ",\"finalmask\":{");
             if (s->obfs[0] && strcmp(s->obfs, "none") != 0) {
@@ -216,11 +217,24 @@ static int append_outbound(json_out_t *j, const vl_server_t *s,
                 append_raw(j, "}}]");
                 need_comma = 1;
             }
-            if (s->port_hop[0]) {
+            if (s->port_hop[0] || quic) {
                 if (need_comma) append_raw(j, ",");
-                append_raw(j, "\"quicParams\":{\"udpHop\":{\"ports\":");
-                append_string(j, s->port_hop);
-                append_raw(j, "}}");
+                append_raw(j, "\"quicParams\":{");
+                if (quic) {
+                    append_format(j, "\"brutalUp\":\"%llu\",\"brutalDown\":\"%llu\","
+                                  "\"maxIdleTimeout\":%u,\"keepAlivePeriod\":%u,\"congestion\":",
+                                  (unsigned long long)s->brutal_up * 8,
+                                  (unsigned long long)s->brutal_down * 8,
+                                  s->idle_seconds, s->keepalive_seconds);
+                    append_string(j, s->congestion);
+                }
+                if (s->port_hop[0]) {
+                    if (quic) append_raw(j, ",");
+                    append_raw(j, "\"udpHop\":{\"ports\":");
+                    append_string(j, s->port_hop);
+                    append_raw(j, "}");
+                }
+                append_raw(j, "}");
             }
             append_raw(j, "}");
         }

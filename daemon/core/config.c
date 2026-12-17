@@ -932,6 +932,66 @@ static int json_plumbing(const char *kind) {
     return 0;
 }
 
+/* the pinned core reads binary multiples of bits per second */
+int cfg_quic_rate(const char *text, uint64_t *out) {
+    *out = 0;
+    while (*text == ' ') ++text;
+    if (!*text) return 0;
+    if (strlen(text) > 32 || !isdigit((unsigned char)*text)) return -1;
+    char *end;
+    double rate = strtod(text, &end);
+    if ((size_t)(end - text) != strspn(text, "0123456789.")) return -1;
+    while (*end == ' ') ++end;
+    const char *units = "kmgt";
+    const char *unit = *end ? strchr(units, tolower((unsigned char)*end)) : NULL;
+    if (unit) {
+        rate *= (double)(1ULL << (10 * (1 + unit - units)));
+        ++end;
+    }
+    if (*end && strcasecmp(end, "b") && strcasecmp(end, "bps")) return -1;
+    if (rate > 9007199254740991.0 || (rate > 0 && rate < 524288)) return -1;
+    *out = (uint64_t)rate / 8;
+    return 0;
+}
+
+int cfg_quic_valid(const vl_server_t *s) {
+    const char *cc = s->congestion;
+    return (!s->idle_seconds || (s->idle_seconds >= 4 && s->idle_seconds <= 120)) &&
+           (!s->keepalive_seconds || (s->keepalive_seconds >= 2 && s->keepalive_seconds <= 60)) &&
+           (!*cc || !strcasecmp(cc, "bbr") || !strcasecmp(cc, "reno") ||
+            !strcasecmp(cc, "brutal") || (!strcasecmp(cc, "force-brutal") && s->brutal_up));
+}
+
+static int xray_quic(const cJSON *q, vl_server_t *s) {
+    const cJSON *up = cJSON_GetObjectItemCaseSensitive(q, "brutalUp");
+    const cJSON *down = cJSON_GetObjectItemCaseSensitive(q, "brutalDown");
+    const cJSON *idle = cJSON_GetObjectItemCaseSensitive(q, "maxIdleTimeout");
+    const cJSON *keep = cJSON_GetObjectItemCaseSensitive(q, "keepAlivePeriod");
+    if (!cJSON_IsObject(q) ||
+        (up && (!cJSON_IsString(up) || cfg_quic_rate(up->valuestring, &s->brutal_up))) ||
+        (down && (!cJSON_IsString(down) || cfg_quic_rate(down->valuestring, &s->brutal_down))))
+        return -1;
+    if (idle) {
+        if (!cJSON_IsNumber(idle) || idle->valuedouble != idle->valueint ||
+            idle->valueint < 0 || idle->valueint > 120) return -1;
+        s->idle_seconds = (uint8_t)idle->valueint;
+    }
+    if (keep) {
+        if (!cJSON_IsNumber(keep) || keep->valuedouble != keep->valueint ||
+            keep->valueint < 0 || keep->valueint > 60) return -1;
+        s->keepalive_seconds = (uint8_t)keep->valueint;
+    }
+    if (cJSON_GetObjectItemCaseSensitive(q, "congestion") &&
+        jstr_copy(q, "congestion", s->congestion, sizeof s->congestion)) return -1;
+    const cJSON *hop = jobj(q, "udpHop");
+    if (hop && cJSON_GetObjectItemCaseSensitive(hop, "ports")) {
+        const char *ports = jstr(hop, "ports");
+        if (!ports || cfg_parse_port_hop(ports, strlen(ports), s->port_hop,
+                                         sizeof s->port_hop, NULL)) return -1;
+    }
+    return cfg_quic_valid(s) ? 0 : -1;
+}
+
 /* this fork's own hysteria outbound shape (see senko_core_config.c's append_outbound):
    the destination sits in settings, auth and quic live under
    streamSettings.hysteriaSettings, and finalmask carries obfuscation and
@@ -959,8 +1019,8 @@ static int xray_hysteria(const cJSON *ob, const cJSON *settings, vl_server_t *s)
                 (void)jstr_copy(jobj(mask, "settings"), "password", s->obfs_password,
                                 sizeof s->obfs_password);
         }
-        (void)jstr_copy(jobj(jobj(fm, "quicParams"), "udpHop"), "ports",
-                        s->port_hop, sizeof s->port_hop);
+        const cJSON *q = cJSON_GetObjectItemCaseSensitive(fm, "quicParams");
+        if (q && xray_quic(q, s)) return -1;
     }
     return 0;
 }

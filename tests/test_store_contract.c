@@ -176,6 +176,24 @@ int main(void) {
         snprintf(node.obfs_password, sizeof node.obfs_password, "second");
         ok("a different obfuscation password keeps its own server",
            store_add_manual_server(&hy2, &node, NULL) == STORE_OK && hy2.n == 2);
+        char link[2048];
+        node.brutal_up = 131072;
+        node.brutal_down = 524288;
+        node.idle_seconds = 22;
+        node.keepalive_seconds = 4;
+        strcpy(node.congestion, "brutal");
+        ok("rates distinguish two otherwise equal nodes",
+           store_add_manual_server(&hy2, &node, NULL) == STORE_OK && hy2.n == 3);
+        ok("quic settings survive catalog links",
+           store_link_at(&hy2, 2, link, sizeof link) == 0 &&
+           cfg_parse_link(link, &node) == CFG_OK && node.brutal_up == 131072 &&
+           node.brutal_down == 524288 && node.idle_seconds == 22 &&
+           node.keepalive_seconds == 4 && !strcmp(node.congestion, "brutal"));
+        ok("invalid quic settings refused",
+           cfg_parse_link("hy2://p@hy.test:443?maxIdleTimeout=121", &node) != CFG_OK &&
+           cfg_parse_link("hy2://p@hy.test:443?keepAlivePeriod=1", &node) != CFG_OK &&
+           cfg_parse_link("hy2://p@hy.test:443?brutalUp=1kbps", &node) != CFG_OK &&
+           cfg_parse_link("hy2://p@hy.test:443?brutalDown=12xyz", &node) != CFG_OK);
     }
     static store_t st;
     store_init(&st);

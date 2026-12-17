@@ -39,6 +39,9 @@ static int same_server(const vl_server_t *a, const vl_server_t *b) {
         && strcmp(a->pin_sha256, b->pin_sha256) == 0
         && strcmp(a->obfs, b->obfs) == 0
         && strcmp(a->obfs_password, b->obfs_password) == 0
+        && a->brutal_up == b->brutal_up && a->brutal_down == b->brutal_down
+        && a->idle_seconds == b->idle_seconds && a->keepalive_seconds == b->keepalive_seconds
+        && strcmp(a->congestion, b->congestion) == 0
         && strcmp(a->port_hop, b->port_hop) == 0
         && strcmp(a->unsupported, b->unsupported) == 0;
 }
@@ -761,6 +764,15 @@ static int build_link(const vl_server_t *s, char *buf, size_t cap) {
                          enc_pass, s->host, port_part, enc_sni);
         if (n < 0 || (size_t)n >= cap) return -1;
         size_t off = (size_t)n;
+        if (s->brutal_up || s->brutal_down || s->idle_seconds || s->keepalive_seconds || s->congestion[0]) {
+            int m = snprintf(buf + off, cap - off,
+                             "&brutalUp=%llu&brutalDown=%llu&maxIdleTimeout=%u&keepAlivePeriod=%u%s%s",
+                             (unsigned long long)s->brutal_up * 8, (unsigned long long)s->brutal_down * 8,
+                             s->idle_seconds, s->keepalive_seconds,
+                             s->congestion[0] ? "&congestion=" : "", s->congestion);
+            if (m < 0 || (size_t)m >= cap - off) return -1;
+            off += (size_t)m;
+        }
         if (s->pin_sha256[0]) {
             int m = snprintf(buf + off, cap - off, "&pinSHA256=%s", s->pin_sha256);
             if (m < 0 || (size_t)m >= cap - off) return -1;

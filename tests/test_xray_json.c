@@ -331,6 +331,9 @@ static void test_ip_fronted_panel(void) {
     ok("xray websocket uses sni as host", count >= 1 && nodes[0].net == VL_NET_WS &&
        !strcmp(nodes[0].sni, "front.example") && !strcmp(nodes[0].ws_host, "front.example") &&
        !strcmp(nodes[0].path, "/tunnel"));
+    ok("xray quic rates and timers", count >= 2 && nodes[1].brutal_up == 262144000 &&
+       nodes[1].brutal_down == 262144000 && nodes[1].idle_seconds == 20 &&
+       nodes[1].keepalive_seconds == 10 && !strcmp(nodes[1].congestion, "brutal"));
     ok("xray hysteria is retained", count >= 2 && nodes[1].proto == VL_PROTO_HYSTERIA2 &&
        !strcmp(nodes[1].pass, "secret"));
     ok("xray reality grpc preserves service", count >= 3 && nodes[2].net == VL_NET_GRPC &&

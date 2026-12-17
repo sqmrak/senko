@@ -9,6 +9,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 
 /* happ:// and the legacy ss:// base64 form re-enter the parser with bytes an
    untrusted panel supplied; a chain that keeps decoding into itself stops here */
@@ -173,7 +174,7 @@ static void copy_remark(const char *src, char *dst, size_t cap) {
 typedef enum {
     Q_NONE = 0, Q_SECURITY, Q_TYPE, Q_SNI, Q_HOST, Q_PATH, Q_SERVICE, Q_MODE,
     Q_FLOW, Q_ENCRYPTION, Q_FP, Q_PBK, Q_SID, Q_INSECURE, Q_PIN, Q_OBFS,
-    Q_OBFS_PASSWORD, Q_HEADER, Q_PLUGIN, Q_MPORT
+    Q_OBFS_PASSWORD, Q_HEADER, Q_PLUGIN, Q_MPORT, Q_UP, Q_DOWN, Q_IDLE, Q_KEEP, Q_CC
 } qkey_t;
 
 static const struct { const char *name; qkey_t key; } k_aliases[] = {
@@ -198,6 +199,9 @@ static const struct { const char *name; qkey_t key; } k_aliases[] = {
     { "headertype", Q_HEADER },
     { "plugin", Q_PLUGIN },
     { "mport", Q_MPORT },
+    { "brutalup", Q_UP }, { "brutaldown", Q_DOWN },
+    { "maxidletimeout", Q_IDLE }, { "keepaliveperiod", Q_KEEP },
+    { "congestion", Q_CC },
 };
 
 static qkey_t query_key(const char *k, size_t n) {
@@ -216,6 +220,7 @@ typedef struct {
 /* a vless encryption profile is far longer than vl_server_t.encryption */
     char enc[VLENC_TEXT_MAX];
     int  enc_too_long;
+    int  bad_quic;
 } link_extra_t;
 
 static void apply_query(const link_parts_t *parts, vl_server_t *s, link_extra_t *x) {
@@ -237,6 +242,24 @@ static void apply_query(const link_parts_t *parts, vl_server_t *s, link_extra_t 
             case Q_TYPE: (void)span_decode(v, seg_end, x->type, sizeof x->type, 1); break;
             case Q_HEADER: (void)span_decode(v, seg_end, x->header, sizeof x->header, 1); break;
             case Q_PLUGIN: (void)span_decode(v, seg_end, x->plugin, sizeof x->plugin, 1); break;
+            case Q_UP: case Q_DOWN: case Q_IDLE: case Q_KEEP: case Q_CC: {
+                char value[33];
+                if (s->proto != VL_PROTO_HYSTERIA2) break;
+                if (span_decode(v, seg_end, value, sizeof value, 1) || !value[0]) {
+                    x->bad_quic = 1;
+                } else if (key == Q_CC) {
+                    if (strlen(value) >= sizeof s->congestion) x->bad_quic = 1;
+                    else memcpy(s->congestion, value, strlen(value) + 1);
+                } else if (key == Q_UP || key == Q_DOWN) {
+                    if (cfg_quic_rate(value, key == Q_UP ? &s->brutal_up : &s->brutal_down))
+                        x->bad_quic = 1;
+                } else if (strlen(value) > 3 || strspn(value, "0123456789") != strlen(value) ||
+                           atoi(value) > 120) {
+                    x->bad_quic = 1;
+                } else if (key == Q_IDLE) s->idle_seconds = (uint8_t)atoi(value);
+                else s->keepalive_seconds = (uint8_t)atoi(value);
+                break;
+            }
             case Q_MPORT: (void)span_decode(v, seg_end, x->mport, sizeof x->mport, 1); break;
             case Q_SNI: (void)span_decode(v, seg_end, s->sni, sizeof s->sni, 1); break;
             case Q_HOST: (void)span_decode(v, seg_end, s->ws_host, sizeof s->ws_host, 1); break;
@@ -517,6 +540,10 @@ static cfg_status_t parse_link(const char *text, vl_server_t *out, char *why,
     link_extra_t x;
     memset(&x, 0, sizeof x);
     apply_query(&parts, out, &x);
+    if (x.bad_quic || (out->proto == VL_PROTO_HYSTERIA2 && !cfg_quic_valid(out))) {
+        set_why(why, why_cap, "invalid hysteria2 quicParams");
+        return CFG_ERR_UNSUPPORTED;
+    }
 
     if (!parts.port) return CFG_ERR_BAD_PORT;
     size_t plen = (size_t)(parts.port_end - parts.port);

@@ -100,6 +100,9 @@ typedef struct {
    core dials one port from it at random and rotates through the rest
    (transport/internet/hysteria/udphop). empty when the link names one port */
     char     port_hop[128];
+    uint64_t brutal_up, brutal_down; /* bytes per second */
+    uint8_t  idle_seconds, keepalive_seconds;
+    char     congestion[16];
 /* why a VL_PROTO_UNSUPPORTED row cannot run, in the import stats wording */
     char     unsupported[64];
 } vl_server_t;
@@ -141,6 +144,9 @@ int cfg_sni_text_ok(const char *h);
 
 /* grpc wire path from a serviceName, as xray builds it ("/name/Tun") */
 void cfg_normalize_grpc_path(vl_server_t *s);
+
+int cfg_quic_rate(const char *text, uint64_t *out);
+int cfg_quic_valid(const vl_server_t *s);
 
 /* hysteria2's "multi-port" hop list ("123,5000-6000"): validates the charset
    and every port/range, copies the field verbatim into dst (may be NULL to

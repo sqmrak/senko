@@ -288,6 +288,7 @@ int main(int argc, char **argv) {
 
     root = render(
         "hysteria2://sekret@example.com:123,5000-6000?sni=cdn.example.com"
+        "&brutalUp=2mbps&maxIdleTimeout=20&keepAlivePeriod=10&congestion=brutal"
         "&obfs=salamander&obfs-password=maskpw#hy2", json, sizeof json);
     {
         cJSON *outbounds = cJSON_GetObjectItem(root, "outbounds");
@@ -302,6 +303,8 @@ int main(int argc, char **argv) {
         assert(strcmp(cJSON_GetObjectItem(msettings, "password")->valuestring,
                       "maskpw") == 0);
         cJSON *qp = cJSON_GetObjectItem(fm, "quicParams");
+        assert(!strcmp(cJSON_GetObjectItem(qp, "brutalUp")->valuestring, "2097152"));
+        assert(cJSON_GetObjectItem(qp, "maxIdleTimeout")->valueint == 20);
         cJSON *hop = cJSON_GetObjectItem(qp, "udpHop");
         assert(strcmp(cJSON_GetObjectItem(hop, "ports")->valuestring,
                       "123,5000-6000") == 0);
