@@ -113,6 +113,12 @@ int main(void) {
        an == 7 && memcmp(app, "abctail", 7) == 0 &&
        unpad.framing_done == 1 && dir == 0);
 
+    vision_unpad_init(&unpad, uuid);
+    end_frame[16] = 3;
+    ok("unknown command fails before delivering content",
+       vision_unpad(&unpad, end_frame, 28, app, sizeof app, &an, &dir) != 0 &&
+       an == 0 && !unpad.framing_done && !unpad.direct && !dir);
+
     if (fails) {
         printf("%d vision checks failed\n", fails);
         return 1;

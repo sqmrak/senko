@@ -253,8 +253,9 @@ int vision_unpad(vision_unpad_t *ctx, const uint8_t *in, size_t in_len,
                 if (ctx->stash_len + (in_len - i) > cap - o) return -1;
                 memcpy(out + o, ctx->stash, ctx->stash_len); o += ctx->stash_len;
                 memcpy(out + o, in + i, in_len - i); o += in_len - i;
-                ctx->stash_len = 0; ctx->direct = 1;
-                if (switched_direct) *switched_direct = 1;
+                /* an unframed response has no DIRECT command, keep the transport protected */
+                ctx->stash_len = 0;
+                ctx->framing_done = 1;
                 *out_len = o;
                 return 0;
             }
@@ -268,7 +269,10 @@ int vision_unpad(vision_unpad_t *ctx, const uint8_t *in, size_t in_len,
             if (i >= in_len) { *out_len = o; return 0; } /* header spans reads */
             uint8_t b = in[i++];
             switch (ctx->remaining_command) {
-                case 5: ctx->current_command = b; break;
+                case 5:
+                    if (b > VISION_CMD_DIRECT) return -1;
+                    ctx->current_command = b;
+                    break;
                 case 4: ctx->remaining_content = ((int32_t)b) << 8; break;
                 case 3: ctx->remaining_content |= b; break;
                 case 2: ctx->remaining_padding = ((int32_t)b) << 8; break;
