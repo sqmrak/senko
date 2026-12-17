@@ -322,6 +322,11 @@ src = ["tests/test_tls_clienthello.c", "daemon/core/tls_clienthello.c"]
 cflags = ["-std=c99", "-O2", "-Idaemon/core", "-Idaemon/core/third_party"]
 cwd = "tests"
 
+[test.clipboard]
+src = ["tests/test_clipboard.c"]
+cflags = ["-std=c99", "-O2", "-Iapp"]
+cwd = "tests"
+
 [test.vision]
 src = ["tests/test_vision.c", "daemon/core/vision.c"]
 cflags = ["-std=c99", "-O2", "-Idaemon/core", "-Idaemon/core/third_party"]

@@ -1,7 +1,7 @@
 #import "main_vc_priv.h"
 
 #include <stdlib.h>
-#include <objc/message.h>
+#include "clipboard.h"
 
 #include "../daemon/core/amnezia_bundle.h"
 
@@ -33,63 +33,58 @@
     [self presentDialog:dialog];
 }
 
-/* an item that carries only public.url, rtf or a text type under another uti gives
-   nil from -string even though the paste banner already fired; read the pasteboard
-   once and try each representation from it */
-static NSString *ClipboardTextOfValue(id value) {
-    if ([value isKindOfClass:[NSString class]]) return value;
-    if ([value isKindOfClass:[NSURL class]]) return [value absoluteString];
-    if ([value isKindOfClass:[NSAttributedString class]]) return [value string];
-    if ([value isKindOfClass:[NSData class]] && [value length]) return [[[NSString alloc] initWithData:value encoding:NSUTF8StringEncoding] autorelease];
-    return nil;
+static NSString *ClipboardTrim(NSString *text) {
+    if (![text length]) return nil;
+    NSMutableCharacterSet *edges = [[[NSCharacterSet whitespaceAndNewlineCharacterSet] mutableCopy] autorelease];
+    [edges addCharactersInString:@"\uFEFF\u200B"];
+    return [text stringByTrimmingCharactersInSet:edges];
 }
 
-static NSString *ClipboardText(void) {
-    UIPasteboard *pb = [UIPasteboard generalPasteboard];
-    NSString *s = [pb string];
-    if ([s length]) return s;
-    for (NSString *item in [pb strings])
-        if ([item length]) return item;
-    NSString *url = [[pb URL] absoluteString];
-    if ([url length]) return url;
-    for (NSDictionary *item in [pb items]) {
-        for (id value in [item allValues]) {
-            NSString *t = ClipboardTextOfValue(value);
-            if ([t length]) return t;
+static NSString *ClipboardText(UIPasteboard *pb) {
+    NSString *text = ClipboardTrim([pb string]);
+    if (![text length]) {
+        for (NSString *item in [pb strings]) {
+            text = ClipboardTrim(item);
+            if ([text length]) break;
         }
     }
-    return nil;
-}
+    NSString *url = ClipboardTrim([[pb URL] absoluteString]);
+    if ([url length] && senko_clipboard_use_url([text UTF8String], [url UTF8String])) return url;
+    if ([text length]) return text;
 
-/* has* and numberOfItems (ios 10) answer without the ios 16 paste prompt, so they
-   say whether the pasteboard holds anything even when every read came back nil */
-static BOOL ClipboardHoldsContent(UIPasteboard *pb) {
-    /* the armv7 sdk predates these three, so each goes through a typed send */
-    SEL count = @selector(numberOfItems);
-    SEL strings = @selector(hasStrings);
-    SEL urls = @selector(hasURLs);
-    if ([pb respondsToSelector:count] &&
-        ((NSInteger (*)(id, SEL))objc_msgSend)(pb, count) > 0) return YES;
-    if ([pb respondsToSelector:strings] &&
-        ((BOOL (*)(id, SEL))objc_msgSend)(pb, strings)) return YES;
-    if ([pb respondsToSelector:urls] &&
-        ((BOOL (*)(id, SEL))objc_msgSend)(pb, urls)) return YES;
-    return NO;
+    /* some editors provide only encoded text, never interpret images or rtf as links */
+    NSArray *available = [pb pasteboardTypes];
+    NSArray *types = [NSArray arrayWithObjects:@"public.utf8-plain-text", @"public.utf16-external-plain-text",
+                              @"public.utf16-plain-text", @"public.plain-text", @"public.text", @"public.url", nil];
+    for (NSString *type in types) {
+        if (![available containsObject:type]) continue;
+        id value = [pb valueForPasteboardType:type];
+        if ([value isKindOfClass:[NSAttributedString class]]) value = [value string];
+        if ([value isKindOfClass:[NSURL class]]) value = [value absoluteString];
+        if ([value isKindOfClass:[NSString class]]) {
+            text = ClipboardTrim(value);
+            if ([text length]) return text;
+        }
+        NSData *data = [value isKindOfClass:[NSData class]] ? value : [pb dataForPasteboardType:type];
+        if (![data length] || [data length] > 16U * 1024U * 1024U) continue;
+        NSStringEncoding encoding = [type hasPrefix:@"public.utf16"] ? NSUTF16StringEncoding : NSUTF8StringEncoding;
+        text = ClipboardTrim([[[NSString alloc] initWithData:data encoding:encoding] autorelease]);
+        if ([text length]) return text;
+    }
+    return nil;
 }
 
 - (void)pasteFromClipboard {
-    NSString *s = ClipboardText();
-    if ([s length]) {
-        [self importText:s];
+    NSString *text = ClipboardText([UIPasteboard generalPasteboard]);
+    if ([text length]) {
+        [self importText:text];
         return;
     }
-    UIPasteboard *pb = [UIPasteboard generalPasteboard];
-    BOOL holds = ClipboardHoldsContent(pb);
-    /* a read that fails on a pasteboard that has items is a denied paste, not an
-       empty clipboard, and the logs need to tell the two apart */
-    NSLog(@"senko paste: unreadable=%d changeCount=%ld", holds ? 1 : 0, (long)[pb changeCount]);
-    [self setLastErr:holds ? @"the clipboard is unreadable" : @"the clipboard is empty"];
-    [self applyState];
+    /* ios 16 can deny an app read while still allowing Paste in a text field */
+    SenkoDialogPrompt(@"Paste from clipboard", SenkoLocalizedText(@"paste a link here"), nil,
+                      UIKeyboardTypeURL, @"Add", ^(NSString *value) {
+        [self importText:ClipboardTrim(value)];
+    });
 }
 
 /* one card at a time: a menu opened over another would stack two windows */
