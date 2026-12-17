@@ -79,6 +79,16 @@ int main(int argc, char **argv) {
     original.servers[0].venc = 1; /* sing-box has no vless encryption: it would export as plain vless */
     zip = NULL; len = 0;
     check(karing_export(&original, &zip, &len) != 0 && !zip && !len, "a vless encryption profile is not exported as plain vless");
+    store_init(&original);
+    store_init(&restored);
+    check(store_add_manual(&original, "hy2://pass@hy.example:443,5000-5010?sni=hy.example", NULL)
+          == STORE_OK, "hop list fixture");
+    check(karing_export(&original, &zip, &len) == 0 &&
+          karing_import(&restored, zip, len, &counts) == 0 && restored.n == 1 &&
+          !strcmp(restored.servers[0].port_hop, "443,5000-5010"), "hop list round trip");
+    free(zip);
+    original.servers[0].idle_seconds = 20;
+    check(karing_export(&original, &zip, &len) != 0 && !zip, "do not lose quic timers");
     if (!failed) puts("all Karing backup checks passed");
     return failed;
 }

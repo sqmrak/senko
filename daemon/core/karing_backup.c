@@ -64,7 +64,7 @@ static int text_field_fits(const cJSON *object, const char *key, size_t cap) {
 static int server_shape_supported(const cJSON *server) {
     static const char *const server_fields[] = {
         "detour", "dialer_proxy", "multiplex", "packet_encoding", "udp_over_tcp",
-        "uot", "plugin_opts", "plugin_options"
+        "uot", "plugin_opts", "plugin_options", "hop_interval", "up_mbps", "down_mbps"
     };
     static const char *const tls_fields[] = {
         "certificate", "certificate_path", "certificate_public_key_sha256", "disable_sni",
@@ -229,7 +229,9 @@ static cJSON *export_server(const vl_server_t *s) {
     else if (s->proto == VL_PROTO_HTTP || s->proto == VL_PROTO_HTTPS) type = "http";
     else if (s->proto == VL_PROTO_HYSTERIA2) type = "hysteria2";
     if (!type || s->net == VL_NET_XHTTP || s->net == VL_NET_UNKNOWN ||
-        s->security == VL_SEC_UNKNOWN || s->pin_sha256[0] || s->port_hop[0] ||
+        s->security == VL_SEC_UNKNOWN || s->pin_sha256[0] ||
+        s->brutal_up || s->brutal_down || s->idle_seconds || s->keepalive_seconds ||
+        s->congestion[0] ||
         s->grpc_multi) return NULL;
     /* sing-box has no vless encryption: the node would export as plain vless */
     if (s->venc) return NULL;
@@ -283,6 +285,26 @@ static cJSON *export_server(const vl_server_t *s) {
                     cJSON *headers = cJSON_AddObjectToObject(transport, "headers");
                     if (!headers || !add_text(headers, "Host", s->ws_host)) goto fail;
                 } else if (!add_text(transport, "host", s->ws_host)) goto fail;
+            }
+        }
+    }
+    if (s->port_hop[0]) {
+        char list[sizeof s->port_hop];
+        if (s->proto != VL_PROTO_HYSTERIA2 ||
+            cfg_parse_port_hop(s->port_hop, strlen(s->port_hop), list, sizeof list, NULL))
+            goto fail;
+        cJSON *ports = cJSON_AddArrayToObject(o, "server_ports");
+        if (!ports) goto fail;
+        char *next;
+        for (char *part = list; part; part = next) {
+            next = strchr(part, ',');
+            if (next) *next++ = '\0';
+            char *dash = strchr(part, '-');
+            if (dash) *dash = ':';
+            cJSON *item = cJSON_CreateString(part);
+            if (!item || !cJSON_AddItemToArray(ports, item)) {
+                cJSON_Delete(item);
+                goto fail;
             }
         }
     }
