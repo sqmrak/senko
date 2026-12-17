@@ -1209,22 +1209,25 @@ static SenkoSub *parseSUB(NSString *line) {
 }
 
 - (void)nativeConfigurationIndex:(int)idx
-                            reply:(void (^)(NSString *, NSString *))done {
+                            reply:(void (^)(NSString *, NSString *, NSString *))done {
     [self sendCommand:[NSString stringWithFormat:@"NATIVE_CONFIG %d", idx]
             timeoutMs:10000
                 reply:^(NSString *reply) {
         if (!reply) {
-            if (done) done(nil, @"daemon did not return a native VPN configuration");
+            if (done) done(nil, nil, @"daemon did not return a native VPN configuration");
             return;
         }
         NSMutableData *jsonData = [NSMutableData data];
+        NSString *dns = nil;
         NSUInteger expected = NSNotFound;
         for (NSString *line in [reply componentsSeparatedByString:@"\n"]) {
             if ([line hasPrefix:@"ERR "]) {
-                if (done) done(nil, [line substringFromIndex:4]);
+                if (done) done(nil, nil, [line substringFromIndex:4]);
                 return;
             }
-            if ([line hasPrefix:@"NCFG "]) {
+            if ([line hasPrefix:@"NCFGDNS "]) {
+                dns = [line substringFromIndex:8];
+            } else if ([line hasPrefix:@"NCFG "]) {
                 NSString *encoded = [line substringFromIndex:5];
                 NSData *ascii = [encoded dataUsingEncoding:NSUTF8StringEncoding];
                 size_t cap = ascii ? b64_decoded_maxlen([ascii length]) : 0;
@@ -1232,7 +1235,7 @@ static SenkoSub *parseSUB(NSString *line) {
                 size_t got = 0;
                 if (!chunk || b64_decode([ascii bytes], [ascii length],
                                           [chunk mutableBytes], cap, &got) != 0) {
-                    if (done) done(nil, @"native VPN configuration is corrupt");
+                    if (done) done(nil, nil, @"native VPN configuration is corrupt");
                     return;
                 }
                 [chunk setLength:got];
@@ -1242,17 +1245,17 @@ static SenkoSub *parseSUB(NSString *line) {
             }
         }
         if (expected == NSNotFound || expected != [jsonData length]) {
-            if (done) done(nil, @"native VPN configuration is truncated");
+            if (done) done(nil, nil, @"native VPN configuration is truncated");
             return;
         }
         NSString *json = [[[NSString alloc] initWithData:jsonData
                                                   encoding:NSUTF8StringEncoding]
                            autorelease];
         if (!json || ![json length]) {
-            if (done) done(nil, @"native VPN configuration is not UTF-8");
+            if (done) done(nil, nil, @"native VPN configuration is not UTF-8");
             return;
         }
-        if (done) done(json, nil);
+        if (done) done(json, dns, nil);
     }];
 }
 

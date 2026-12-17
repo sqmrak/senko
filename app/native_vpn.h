@@ -19,7 +19,8 @@ enum { SenkoNativeVPNErrorProviderMissing = 2 };
    refused it for this build */
 + (BOOL)available;
 - (void)startWithConfiguration:(NSString *)json
-                   serverAddress:(NSString *)serverAddress
+                 serverAddress:(NSString *)serverAddress
+                     dnsServer:(NSString *)dnsServer
                     completion:(void (^)(NSError *error))completion;
 - (void)stopWithCompletion:(void (^)(NSError *error))completion;
 /* Settings lists a profile the system cannot run as "needs an update", and

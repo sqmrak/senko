@@ -112,7 +112,7 @@ typedef int (*ctl_flush_fn)(void *ctx, const char *what,
                             char *reason, size_t reason_cap);
 
 /* render the validated JSON handed to a native Network Extension provider */
-typedef int (*ctl_native_config_fn)(void *ctx, const vl_server_t *server,
+typedef int (*ctl_native_config_fn)(void *ctx, const vl_server_t *server, const ruleset_t *rules,
                                     char *buf, size_t cap, size_t *len);
 
 /* amneziawg requests: flag is the helper flag of the AWG verb. returns an exit

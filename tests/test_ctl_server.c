@@ -190,10 +190,10 @@ static int mock_tunnel_probe(void *ctx) {
 
 static int g_native_fail;
 
-static int mock_native_config(void *ctx, const vl_server_t *server,
+static int mock_native_config(void *ctx, const vl_server_t *server, const ruleset_t *rules,
                                char *buf, size_t cap, size_t *len) {
     (void)ctx;
-    if (g_native_fail || !server || cap < 3) return -1;
+    if (g_native_fail || !server || !rules || cap < 3) return -1;
     memcpy(buf, "{}", 3);
     *len = 2;
     return 0;
@@ -1060,12 +1060,12 @@ int main(void) {
         stream_until(&s, cli, "ROUTINGEND", big, sizeof big);
         ok("routing lists the profile", strstr(big, "ROUTING 0 1 0 ") != NULL && strstr(big, " Mixed\n") != NULL &&
            strstr(big, "ROUTINGEND 0\n") != NULL);
-        ok("routing counts what senko can match", strstr(big, "ROUTING 0 1 0 4 1 2 ") != NULL);
+        ok("routing counts what senko can match", strstr(big, "ROUTING 0 1 0 5 0 2 ") != NULL);
 
         send_line(cli, "ROUTINGENTRIES 0\n");
         stream_until(&s, cli, "RENTRYEND", big, sizeof big);
         ok("entries list", strstr(big, "RENTRY direct site 1 geosite:ru\n") != NULL &&
-           strstr(big, "RENTRY direct site 0 regexp:^x\n") != NULL &&
+           strstr(big, "RENTRY direct site 1 regexp:^x\n") != NULL &&
            strstr(big, "RENTRY proxy site 1 domain:via.test\n") != NULL &&
            strstr(big, "RENTRY direct ip 1 geoip:ru\n") != NULL && strstr(big, "RENTRYEND 5\n") != NULL);
         send_line(cli, "ROUTINGENTRIES 7\n");
@@ -1304,8 +1304,18 @@ int main(void) {
         ctl_persist_fn saved_persist = s.persist;
         ctl_server_set_persist(&s, mock_persist);
         ctl_server_set_native_config(&s, mock_native_config);
+        const char dns_profile[] = "{\"RemoteDNSType\":\"udp\",\"RemoteDNSIP\":\"9.9.9.9\"}";
+        int previous_profile = s.engine.store.routing_active;
+        char previous_json[ROUTING_JSON_MAX + 1];
+        snprintf(previous_json, sizeof previous_json, "%s", store_sub_routing(&s.engine.store, 0));
+        ok("native dns profile", store_set_sub_routing(&s.engine.store, 0, dns_profile,
+           strlen(dns_profile)) == STORE_OK && store_set_routing_active(&s.engine.store, 0) == STORE_OK);
         send_line(cli, "NATIVE_CONFIG 1\n");
         exchange(&s, cli, buf, sizeof buf);
+        ok("native DNS reaches the provider configuration", strstr(buf, "NCFGDNS 9.9.9.9\n") != NULL);
+        ok("restore routing after native config",
+           store_set_sub_routing(&s.engine.store, 0, previous_json, strlen(previous_json)) == STORE_OK &&
+           store_set_routing_active(&s.engine.store, previous_profile) == STORE_OK);
         ok("native config has a complete reply", strstr(buf, "NCFGEND 2\n") != NULL);
         ok("native VPN remembers the chosen server", s.engine.store.selected == 1 &&
            g_persist.calls == saves + 1);

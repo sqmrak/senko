@@ -58,8 +58,8 @@ static void SenkoBuildTranslations(void) {
     SenkoAddChineseTranslation(@"%d rules", @"%d 条规则");
     SenkoAddTranslation(@"%d with a rule", @"с правилом: %d");
     SenkoAddChineseTranslation(@"%d with a rule", @"%d 个有规则");
-    SenkoAddTranslation(@"Entries marked as not supported (regexp, ext) are skipped. A name that is not written as domain:, full:, keyword: or geosite: matches as part of a name.", @"Записи с пометкой «не поддерживается» (regexp, ext) пропускаются. Имя без domain:, full:, keyword: или geosite: совпадает как часть имени.");
-    SenkoAddChineseTranslation(@"Entries marked as not supported (regexp, ext) are skipped. A name that is not written as domain:, full:, keyword: or geosite: matches as part of a name.", @"标记为不支持的条目（regexp、ext）会被跳过。未用 domain:、full:、keyword: 或 geosite: 写出的名称按名称的一部分匹配。");
+    SenkoAddTranslation(@"Entries marked as not supported are skipped. A name that is not written as domain:, full:, keyword:, regexp: or geosite: matches as part of a name.", @"Записи с пометкой «не поддерживается» пропускаются. Имя без domain:, full:, keyword:, regexp: или geosite: совпадает как часть имени.");
+    SenkoAddChineseTranslation(@"Entries marked as not supported are skipped. A name that is not written as domain:, full:, keyword:, regexp: or geosite: matches as part of a name.", @"标记为不支持的条目会被跳过。未用 domain:、full:、keyword:、regexp: 或 geosite: 写出的名称按名称的一部分匹配。");
     SenkoAddTranslation(@"Everything goes through the tunnel, apart from your own rules", @"Всё идёт через туннель, кроме ваших правил");
     SenkoAddChineseTranslation(@"Everything goes through the tunnel, apart from your own rules", @"除您自己的规则外，所有流量都经隧道");
     SenkoAddTranslation(@"Exact domain", @"Точный домен");

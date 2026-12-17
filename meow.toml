@@ -508,7 +508,7 @@ run = [["make", "-C", "native", "clean", "all",
 inputs = ["native/Makefile", "native/*.h", "native/go/*", "native/PacketTunnel/*",
           "scripts/build_native_core.sh", "scripts/ensure_senko_core_distro.sh",
           "scripts/prepare_core_overlay.sh", "scripts/patches/*.patch",
-          "daemon/core/control.c", "daemon/core/control.h", "daemon/core/traffic.h",
+          "daemon/core/control.c", "daemon/core/control.h", "daemon/core/traffic.h", "daemon/core/net_safe.h",
           "${SENKO_CORE_SRC}/go.mod", "${SENKO_CORE_SRC}/go.sum",
           "${SENKO_CORE_SRC}/**/*.go"]
 outputs = ["build/native/SenkoTunnel.appex/SenkoTunnel",
@@ -674,6 +674,14 @@ to = "var/jb/usr/share/doc/senko/senko-core-trim-distro.patch"
 [[deb.release.file]]
 from = "scripts/patches/senko-core-trim-conf.patch"
 to = "var/jb/usr/share/doc/senko/senko-core-trim-conf.patch"
+
+[[deb.release.file]]
+from = "scripts/patches/senko-core-tun-udp.patch"
+to = "var/jb/usr/share/doc/senko/senko-core-tun-udp.patch"
+
+[[deb.release.file]]
+from = "scripts/patches/senko-core-dns.patch"
+to = "var/jb/usr/share/doc/senko/senko-core-dns.patch"
 
 [[deb.release.file]]
 from = "packaging/zbar-NOTICE"

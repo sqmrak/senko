@@ -365,8 +365,8 @@ static void resolve_probe_physical(daemon_ctl_t *d) {
     }
 }
 
-int daemon_ctl_native_config(void *ctx, const vl_server_t *server, char *buf,
-                             size_t cap, size_t *len) {
+int daemon_ctl_native_config(void *ctx, const vl_server_t *server, const ruleset_t *rules,
+                             char *buf, size_t cap, size_t *len) {
     daemon_ctl_t *d = (daemon_ctl_t *)ctx;
     char endpoint[INET_ADDRSTRLEN];
     const char *ca_file = NULL;
@@ -381,11 +381,15 @@ int daemon_ctl_native_config(void *ctx, const vl_server_t *server, char *buf,
             "/Applications/Senko.app/PlugIns/SenkoTunnel.appex/cacert.pem", &ca_file) != 0)
         return -1;
     /* the extension cannot read the daemon's geo directory, so geo rules stay out */
-    if (senko_core_config_render_rules(server, endpoint, "utun", d->rules, NULL,
+    if (senko_core_config_render_rules(server, endpoint, "utun", rules, NULL,
                                ca_file, buf, cap) != 0)
         return -1;
     *len = strlen(buf);
     return *len > 0 ? 0 : -1;
+}
+
+static const char *tunnel_dns(const daemon_ctl_t *d) {
+    return d->rules && d->rules->remote_dns[0] ? d->rules->remote_dns : d->settings.dns_upstream;
 }
 
 int daemon_ctl_apply(void *ctx, const ctl_action_t *action) {
@@ -487,6 +491,17 @@ int daemon_ctl_apply(void *ctx, const ctl_action_t *action) {
    quic only server has no utun path on ios 12 and later, and a pinned core was
    asked for by name: both keep the core and lose those rules */
             size_t core_lost = senko_core_config_unsupported(d->rules, d->geo_dir);
+            int needs_core = ruleset_needs_dns_core(d->rules) ||
+                (d->rules && ruleset_has_type(d->rules, RULE_TYPE_DOMAIN_RE2));
+            if ((d->rules && d->rules->dns.invalid) || (needs_core && (!core_attempted || core_lost))) {
+                snprintf(d->last_reason, sizeof d->last_reason, "%s",
+                         d->rules->dns.invalid ? "invalid or unsupported profile DNS" :
+                         "profile DNS or regular expressions require senko-core and compatible rules");
+                release_routing(d);
+                loop_stop(d->loop);
+                status_set(0);
+                return DCTL_ERR_CORE;
+            }
             if (core_attempted && core_lost) {
                 if (pin == SENKO_BACKEND_AUTO && !quic_only) {
                     fprintf(stderr, "senkod: %zu geo or app rule(s) need the utun backend,"
@@ -504,7 +519,7 @@ int daemon_ctl_apply(void *ctx, const ctl_action_t *action) {
             if (core_attempted) {
                 failure = DCTL_ERR_CORE;
                 routing_ok = senko_core_backend_start(&d->senko_core, s, first_ip,
-                                              d->settings.dns_upstream, d->rules,
+                                              tunnel_dns(d), d->rules,
                                               d->geo_dir, backend_reason,
                                               sizeof backend_reason) == 0;
                 if (!routing_ok) {
@@ -512,7 +527,7 @@ int daemon_ctl_apply(void *ctx, const ctl_action_t *action) {
                             backend_reason[0] ? backend_reason : "unknown error");
 /* ios 13 rootful kills the core at exec with status 137, and an unreadable
    roots file stops it too: auto retries once on the utun backend, a pin does not */
-                    if (pin == SENKO_BACKEND_AUTO && !quic_only) {
+                    if (pin == SENKO_BACKEND_AUTO && !quic_only && !needs_core) {
                         fprintf(stderr, "senkod: falling back from senko-core to the utun backend\n");
                         backend_reason[0] = '\0';
                         run_utun = 1;
@@ -532,7 +547,7 @@ int daemon_ctl_apply(void *ctx, const ctl_action_t *action) {
                 utun_backend_set_app_owner(&d->embedded_utun,
                                            d->owner ? app_owner_policy_lookup : NULL, d->owner);
                 routing_ok = utun_backend_start(&d->embedded_utun, s, ip_list,
-                    d->rules, d->settings.dns_upstream,
+                    d->rules, tunnel_dns(d),
                     d->settings.block_response, backend_reason,
                     sizeof backend_reason) == 0;
                 if (!routing_ok)
@@ -812,7 +827,7 @@ int daemon_ctl_diag(void *ctx, char *buf, size_t cap, size_t *len) {
                                       : "127.0.0.1");
     diag_add(buf, cap, &off, "conns", "%zu live of %d",
              d->loop ? loop_conn_count(d->loop) : (size_t)0, LOOP_MAX_CONNS);
-    diag_add(buf, cap, &off, "dns.upstream", "%s", d->settings.dns_upstream);
+    diag_add(buf, cap, &off, "dns.upstream", "%s", tunnel_dns(d));
     diag_add(buf, cap, &off, "dns.block_response", "%s",
              d->settings.block_response == DNS_BLOCK_NXDOMAIN ? "nxdomain" :
              d->settings.block_response == DNS_BLOCK_REFUSED ? "refused" : "zero");
@@ -2286,6 +2301,12 @@ static int awg_begin(daemon_ctl_t *d, const char *path, char *why, size_t why_ca
     awg_backend_stop(&d->awg, 0);
     release_routing(d);
     prepare_routing(d);
+    if (d->rules && (d->rules->dns.invalid || ruleset_needs_dns_core(d->rules) ||
+                     ruleset_has_type(d->rules, RULE_TYPE_DOMAIN_RE2))) {
+        snprintf(why, why_cap, "the selected routing profile requires senko-core");
+        release_routing(d);
+        return -1;
+    }
     int started = awg_backend_start(&d->awg, path, d->settings.dns_upstream, d->rules,
                                     d->owner ? app_owner_policy_lookup : NULL, d->owner,
                                     why, why_cap);

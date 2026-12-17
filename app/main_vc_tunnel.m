@@ -260,7 +260,7 @@ static void senkoClearStatus(void) {
 }
 
 - (void)startNativeServerIndex:(int)idx {
-    [_ctl nativeConfigurationIndex:idx reply:^(NSString *json, NSString *error) {
+    [_ctl nativeConfigurationIndex:idx reply:^(NSString *json, NSString *dns, NSString *error) {
         if (!json) {
             [self setLastErr:error ? error : @"native VPN configuration failed"];
             [_state release]; _state = [@"error" copy];
@@ -268,7 +268,7 @@ static void senkoClearStatus(void) {
             [self setToggleBusy:NO];
             return;
         }
-        [_nativeVPN startWithConfiguration:json serverAddress:nil completion:^(NSError *nativeError) {
+        [_nativeVPN startWithConfiguration:json serverAddress:nil dnsServer:dns completion:^(NSError *nativeError) {
 /* the system has no extension for the profile on this device, so the daemon
    backend takes the tunnel and the toggle stays busy until it answers */
             if ([[nativeError domain] isEqualToString:SenkoNativeVPNErrorDomain] &&

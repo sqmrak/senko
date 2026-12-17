@@ -94,7 +94,7 @@
     if (_total > (int)[_entries count])
         [text appendFormat:SenkoLocalizedText(@"Showing the first %d of %d entries. "),
                            (int)[_entries count], _total];
-    [text appendString:SenkoLocalizedText(@"Entries marked as not supported (regexp, ext) are skipped. A name that is not written as domain:, full:, keyword: or geosite: matches as part of a name.")];
+    [text appendString:SenkoLocalizedText(@"Entries marked as not supported are skipped. A name that is not written as domain:, full:, keyword:, regexp: or geosite: matches as part of a name.")];
     return text;
 }
 

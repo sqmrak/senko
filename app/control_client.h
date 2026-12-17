@@ -58,7 +58,7 @@ NSString *SenkoControlStateFromReply(NSString *reply, long *uptime);
     BOOL     active;
     BOOL     globalProxy;    /* unmatched traffic goes through the tunnel */
     int      rules;          /* entries senko can match */
-    int      unsupported;    /* entries it cannot (regexp, ext) */
+    int      unsupported;    /* entries it cannot */
     int      geoTags;
     unsigned long long updated;
     NSString *name;
@@ -126,7 +126,7 @@ NSString *SenkoControlStateFromReply(NSString *reply, long *uptime);
 - (void)serverLinkIndex:(int)idx reply:(void (^)(NSString *link))done;
 /* JSON rendered by the daemon for the native Network Extension provider */
 - (void)nativeConfigurationIndex:(int)idx
-                            reply:(void (^)(NSString *json, NSString *error))done;
+                            reply:(void (^)(NSString *json, NSString *dns, NSString *error))done;
 
 - (void)statusState:(void (^)(NSString *state))done;
 - (void)traffic:(void (^)(BOOL known, uint64_t up, uint64_t down))done;

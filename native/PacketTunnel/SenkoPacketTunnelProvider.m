@@ -1,7 +1,9 @@
 #import <NetworkExtension/NetworkExtension.h>
 #import <Foundation/Foundation.h>
 
+#import <arpa/inet.h>
 #import <net/if.h>
+#import "../../daemon/core/net_safe.h"
 #import <ifaddrs.h>
 #import <sys/socket.h>
 #import <unistd.h>
@@ -107,8 +109,16 @@ static NSError *SenkoPacketTunnelError(NSString *message) {
     if ([NEDNSSettings instancesRespondToSelector:
          @selector(initWithServers:)])
     {
+        NSString *resolver = [configuration objectForKey:@"dns"] ?: @"1.1.1.1";
+        struct in_addr address;
+        if (![resolver isKindOfClass:[NSString class]] ||
+            inet_pton(AF_INET, [resolver UTF8String], &address) != 1 ||
+            !net_ipv4_public(ntohl(address.s_addr))) {
+            if (completionHandler) completionHandler(SenkoPacketTunnelError(@"invalid VPN DNS server"));
+            return;
+        }
         NEDNSSettings *dns = [[[NEDNSSettings alloc]
-            initWithServers:[NSArray arrayWithObject:@"1.1.1.1"]] autorelease];
+            initWithServers:[NSArray arrayWithObject:resolver]] autorelease];
         dns.matchDomains = [NSArray arrayWithObject:@""];
         network.DNSSettings = dns;
     }

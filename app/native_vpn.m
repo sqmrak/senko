@@ -238,6 +238,7 @@ static void SenkoNativeReadTraffic(id manager,
 
 - (void)startWithConfiguration:(NSString *)json
                  serverAddress:(NSString *)serverAddress
+                     dnsServer:(NSString *)dnsServer
                     completion:(void (^)(NSError *))completion {
     if (![SenkoNativeVPN available]) {
         SenkoNativeFinish(completion,
@@ -272,6 +273,7 @@ static void SenkoNativeReadTraffic(id manager,
                 @selector(setDisconnectOnSleep:), NO);
         NSMutableDictionary *provider = [NSMutableDictionary dictionaryWithObject:json
                                                                                forKey:@"config"];
+        if ([dnsServer length]) [provider setObject:dnsServer forKey:@"dns"];
         if ([serverAddress length])
             [provider setObject:serverAddress forKey:@"endpoint"];
         ((void (*)(id, SEL, id))objc_msgSend)(protocol,

@@ -143,8 +143,8 @@ int daemon_ctl_awg_busy(void *ctx);
    one was started */
 int daemon_ctl_awg_restore(daemon_ctl_t *d);
 
-int daemon_ctl_native_config(void *ctx, const vl_server_t *server, char *buf,
-                             size_t cap, size_t *len);
+int daemon_ctl_native_config(void *ctx, const vl_server_t *server, const ruleset_t *rules,
+                             char *buf, size_t cap, size_t *len);
 
 #ifdef __cplusplus
 }

@@ -2676,17 +2676,22 @@ static void dispatch_line(ctl_server_t *s, ctl_client_t *c,
             return;
         }
         size_t json_len = 0;
-        if (s->native_config(s->apply_ctx,
-                             &s->engine.store.servers[cmd.server_index],
-                             json, cap,
-                             &json_len) != 0 || json_len == 0 ||
-            json_len >= cap) {
+        ruleset_t *rules = malloc(sizeof *rules);
+        if (!rules || store_native_rules(&s->engine.store, rules) != STORE_OK ||
+            s->native_config(s->apply_ctx, &s->engine.store.servers[cmd.server_index],
+                             rules, json, cap, &json_len) != 0 || !json_len || json_len >= cap) {
+            free(rules);
             free(json);
             if (ctl_build_err("server cannot run in native VPN", reply,
                               sizeof reply, &rn) == CTL_OK)
                 client_write(c, reply, rn);
             return;
         }
+        if (rules->remote_dns[0]) {
+            int n = snprintf(reply, sizeof reply, "NCFGDNS %s\n", rules->remote_dns);
+            if (n > 0 && (size_t)n < sizeof reply) client_write(c, reply, (size_t)n);
+        }
+        free(rules);
         const size_t chunk_size = 48 * 1024;
         size_t encoded_cap = b64_encoded_maxlen(chunk_size) + 1;
         char *encoded = (char *)malloc(encoded_cap);
