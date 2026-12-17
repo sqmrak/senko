@@ -1,0 +1,58 @@
+--- a/infra/conf/dns.go
++++ b/infra/conf/dns.go
+@@ -1,5 +1,3 @@
+-//go:build !senko_trim
+-
+ package conf
+ 
+ import (
+--- a/infra/conf/dns_proxy.go
++++ b/infra/conf/dns_proxy.go
+@@ -1,5 +1,3 @@
+-//go:build !senko_trim
+-
+ package conf
+ 
+ import (
+--- a/infra/conf/fakedns.go
++++ b/infra/conf/fakedns.go
+@@ -1,5 +1,3 @@
+-//go:build !senko_trim
+-
+ package conf
+ 
+ import (
+--- a/infra/conf/xray_trim.go
++++ b/infra/conf/xray_trim.go
+@@ -15,10 +15,6 @@
+ 	return errors.New(`"`, section, `" is not built into senko-core`)
+ }
+ 
+-type DNSConfig struct{}
+-
+-func (*DNSConfig) Build() (proto.Message, error) { return nil, errTrimmed("dns") }
+-
+ type APIConfig struct{}
+ 
+ func (*APIConfig) Build() (proto.Message, error) { return nil, errTrimmed("api") }
+@@ -30,10 +26,6 @@
+ type ReverseConfig struct{}
+ 
+ func (*ReverseConfig) Build() (proto.Message, error) { return nil, errTrimmed("reverse") }
+-
+-type FakeDNSConfig struct{}
+-
+-func (*FakeDNSConfig) Build() (proto.Message, error) { return nil, errTrimmed("fakeDns") }
+ 
+ type ObservatoryConfig struct{}
+ 
+--- a/infra/conf/xray.go
++++ b/infra/conf/xray.go
+@@ -31,6 +31,7 @@
+ 	}, "protocol", "settings")
+ 
+ 	outboundConfigLoader = NewJSONConfigLoader(ConfigCreatorCache{
++		"dns":         func() interface{} { return new(DNSOutboundConfig) },
+ 		"block":       func() interface{} { return new(BlackholeConfig) },
+ 		"blackhole":   func() interface{} { return new(BlackholeConfig) },
+ 		"direct":      func() interface{} { return new(FreedomConfig) },
