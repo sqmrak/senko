@@ -155,6 +155,51 @@ cflags = ["-std=c99", "-O2", "-Idaemon/core", "-Idaemon/core/third_party"]
 libs = ["ssl", "crypto"]
 cwd = "tests"
 
+[test.reality_read]
+src = [
+  "tests/test_reality_read.c",
+  "daemon/core/b64.c",
+  "daemon/core/reality_auth.c",
+  "daemon/core/tls_clienthello.c",
+  "daemon/core/tls13_kdf.c",
+  "daemon/core/tls13_keysched.c",
+  "daemon/core/tls13_record.c",
+  "daemon/core/tls13_transcript.c",
+  "daemon/core/tls13_handshake.c",
+  "daemon/core/session.c",
+  "daemon/core/socks5.c",
+  "daemon/core/net_safe.c",
+  "daemon/core/vless.c",
+  "daemon/core/vless_conn.c",
+  "daemon/core/socks5_client.c",
+  "daemon/core/http_client.c",
+  "daemon/core/vision.c",
+  "daemon/core/trojan_client.c",
+  "daemon/core/hy2_proto.c",
+  "daemon/core/blake2b256.c",
+  "daemon/core/shadowsocks_client.c",
+  "daemon/core/vmess_client.c",
+  "daemon/core/reality_crypto.c",
+  "daemon/core/third_party/mlkem768/kem.c",
+  "daemon/core/third_party/mlkem768/indcpa.c",
+  "daemon/core/third_party/mlkem768/poly.c",
+  "daemon/core/third_party/mlkem768/polyvec.c",
+  "daemon/core/third_party/mlkem768/ntt.c",
+  "daemon/core/third_party/mlkem768/cbd.c",
+  "daemon/core/third_party/mlkem768/reduce.c",
+  "daemon/core/third_party/mlkem768/verify.c",
+  "daemon/core/third_party/mlkem768/symmetric-shake.c",
+  "daemon/core/third_party/mlkem768/fips202.c",
+  "daemon/core/third_party/mlkem768/randombytes.c",
+  "daemon/core/senko_trace.c",
+  "daemon/core/senko_replay.c",
+  "daemon/core/senko_upload.c",
+  "daemon/core/senko_time.c",
+]
+cflags = ["-std=c99", "-O2", "-Idaemon/core", "-Idaemon/core/third_party"]
+libs = ["ssl", "crypto"]
+cwd = "tests"
+
 [test.config_compat]
 src = [
   "tests/test_config_compat.c",

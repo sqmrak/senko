@@ -761,13 +761,6 @@ static int rh_write_plain(rh_conn_t *c, const uint8_t *buf, size_t len) {
 }
 
 static int rh_read_plain(rh_conn_t *c, uint8_t *buf, size_t len) {
-    if (c->rxoff < c->rxlen) {
-        size_t n = c->rxlen - c->rxoff;
-        if (n > len) n = len;
-        memcpy(buf, c->rxbuf + c->rxoff, n);
-        c->rxoff += n;
-        return (int)n;
-    }
     if (c->wpend_len) {
         int fr = flush_wpend(c);
         if (fr == TRANSPORT_ERR) return TRANSPORT_ERR;
@@ -782,29 +775,15 @@ static int rh_read_plain(rh_conn_t *c, uint8_t *buf, size_t len) {
     return TRANSPORT_ERR;
 }
 
-/* replay the consumed record when vision direct switches to a bare stream */
-static int rh_enter_read_plain(rh_conn_t *c, uint8_t type,
-                               const uint8_t *body, size_t body_len,
-                               uint8_t *buf, size_t len) {
-    if (5 + body_len > sizeof c->rxbuf) return TRANSPORT_ERR;
+/* only a complete, authenticated vision DIRECT ends inbound record protection */
+static void rh_peer_direct(void *handle) {
+    rh_conn_t *c = (rh_conn_t *)handle;
     c->read_plain = 1;
-    c->rxbuf[0] = type;
-    c->rxbuf[1] = 0x03;
-    c->rxbuf[2] = 0x03;
-    c->rxbuf[3] = (uint8_t)(body_len >> 8);
-    c->rxbuf[4] = (uint8_t)(body_len & 0xff);
-    if (body_len) memcpy(c->rxbuf + 5, body, body_len);
-    c->rxlen = 5 + body_len;
-    c->rxoff = 0;
-    fprintf(stderr, "senkod: reality splice plain seq=%llu rlen=%zu\n",
-            (unsigned long long)c->s_app_seq, body_len);
-    return rh_read_plain(c, buf, len);
 }
 
 static int rh_read(void *handle, uint8_t *buf, size_t len) {
     rh_conn_t *c = (rh_conn_t *)handle;
-    if (c->read_plain)
-        return rh_read_plain(c, buf, len);
+    /* the record carrying DIRECT may still have authenticated bytes queued */
     if (c->rxoff < c->rxlen) {
         size_t n = c->rxlen - c->rxoff;
         if (n > len) n = len;
@@ -812,6 +791,8 @@ static int rh_read(void *handle, uint8_t *buf, size_t len) {
         c->rxoff += n;
         return (int)n;
     }
+    if (c->read_plain)
+        return rh_read_plain(c, buf, len);
     for (;;) {
         if (c->ku_reply_pending && c->wpend_len == 0) {
             int kq = rh_queue_key_update_reply(c);
@@ -830,27 +811,17 @@ static int rh_read(void *handle, uint8_t *buf, size_t len) {
         uint8_t rec[MAX_RECORD], type; size_t rlen = 0;
         int rr = nb_next_record(c, &type, rec, sizeof rec, &rlen);
         if (rr != 0) return rr;
-        if (type == CT_CCS) continue;
-        if (type == CT_ALERT) {
-            log_tls_alert("plaintext alert during data transfer", rec, rlen);
-            return TRANSPORT_EOF;
-        }
+        /* after Finished even close_notify must be inside a protected record */
         if (type != CT_APPDATA) return TRANSPORT_ERR;
 
-/* use the consumed wire header as aead aad */
+        /* authenticate the exact header received on the wire */
         uint8_t full[5 + MAX_RECORD];
-        full[0] = type;
-/* keep aad aligned with the consumed tls 1.3 record header */
-        full[1] = 0x03; full[2] = 0x03;
-        full[3] = (uint8_t)(rlen >> 8); full[4] = (uint8_t)(rlen & 0xff);
+        memcpy(full, c->rdhdr, sizeof c->rdhdr);
         memcpy(full + 5, rec, rlen);
         size_t plen = 0; uint8_t inner = 0;
         if (tls13_record_open_suite(c->aead, c->s_app_key, c->s_app_iv, c->s_app_seq,
                               full, 5 + rlen, c->rxbuf, sizeof c->rxbuf,
                               &plen, &inner) != TLS13_REC_OK) {
-/* accept bare origin bytes only after authenticated application traffic */
-            if (c->s_app_seq > 0)
-                return rh_enter_read_plain(c, type, rec, rlen, buf, len);
             fprintf(stderr, "senkod: reality aead open fail seq=%llu rlen=%zu\n",
                     (unsigned long long)c->s_app_seq, rlen);
             return TRANSPORT_ERR;
@@ -1091,5 +1062,6 @@ static void rh_close(void *handle) {
 }
 
 const transport_vt_t transport_reality = {
-    rh_open, rh_read, rh_write, rh_raw_write, rh_close, rh_want_write
+    rh_open, rh_read, rh_write, rh_raw_write, rh_close, rh_want_write,
+    NULL, rh_peer_direct
 };
