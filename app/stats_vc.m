@@ -158,6 +158,8 @@ static const CGFloat kStatsGap = 12.0f;
     UILabel *_upRateLabel;
     UILabel *_subsHeader;
     NSMutableArray *_subCards;
+    NSMutableArray *_historyCards;
+    UILabel *_historyHeader;
     SenkoControl *_ctl;
     SenkoNativeVPN *_native;
     NSTimer *_timer;
@@ -195,6 +197,7 @@ static const CGFloat kStatsGap = 12.0f;
     [_downRateLabel release];
     [_upRateLabel release];
     [_subsHeader release];
+    [_historyCards release];
     [_subCards release];
     [_ctl release];
     [_native release];
@@ -272,6 +275,9 @@ static const CGFloat kStatsGap = 12.0f;
     _subsHeader = [SenkoCardLabel(_scroll, SenkoFontBody(14.0f, YES), kInkMuted,
                                   NSTextAlignmentLeft) retain];
     _subsHeader.hidden = YES;
+    _historyCards = [[NSMutableArray alloc] init];
+    _historyHeader = SenkoCardLabel(_scroll, SenkoFontBody(14.0f, YES), kInkMuted, NSTextAlignmentLeft);
+    _historyHeader.hidden = YES;
 
     [self applyColors];
     [self refreshValues];
@@ -280,9 +286,37 @@ static const CGFloat kStatsGap = 12.0f;
                                                  name:SenkoThemeDidChangeNotification object:nil];
 }
 
-/* the text, dot and icons take their colours from the palette, which a theme
-   switch replaces */
+- (void)rebuildHistory {
+    for (UIView *card in _historyCards) [card removeFromSuperview];
+    [_historyCards removeAllObjects];
+    NSDateFormatter *fmt = [[[NSDateFormatter alloc] init] autorelease];
+    fmt.dateStyle = NSDateFormatterShortStyle;
+    fmt.timeStyle = NSDateFormatterShortStyle;
+    for (NSDictionary *row in [[NSUserDefaults standardUserDefaults] arrayForKey:SENKO_HISTORY_KEY]) {
+        if ([_historyCards count] == 20) break;
+        if (![row isKindOfClass:[NSDictionary class]] ||
+            ![[row objectForKey:@"start"] isKindOfClass:[NSDate class]] ||
+            ![[row objectForKey:@"reason"] isKindOfClass:[NSString class]] ||
+            ![[row objectForKey:@"duration"] isKindOfClass:[NSNumber class]]) continue;
+        SenkoCardView *card = [[[SenkoCardView alloc] initWithFrame:CGRectZero] autorelease];
+        UILabel *title = SenkoCardLabel(card, SenkoFontBody(15, YES), kInk, NSTextAlignmentLeft);
+        UILabel *detail = SenkoCardLabel(card, SenkoFontBody(13, NO), kInkMuted, NSTextAlignmentLeft);
+        title.tag = 1;
+        detail.tag = 2;
+        title.adjustsFontSizeToFitWidth = detail.adjustsFontSizeToFitWidth = YES;
+        title.text = [NSString stringWithFormat:@"%@  ·  %@", [row objectForKey:@"protocol"],
+                      SenkoLocalizedText([row objectForKey:@"reason"])];
+        detail.text = [NSString stringWithFormat:@"%@  ·  %@",
+                       [fmt stringFromDate:[row objectForKey:@"start"]],
+                       SenkoStatsUptimeText([[row objectForKey:@"duration"] longValue])];
+        [_scroll addSubview:card];
+        [_historyCards addObject:card];
+    }
+    _historyHeader.hidden = ![_historyCards count];
+}
+
 - (void)applyColors {
+    [_graph setNeedsDisplay];
     [_hero restyle];
     [_downCard restyle];
     [_upCard restyle];
@@ -297,6 +331,9 @@ static const CGFloat kStatsGap = 12.0f;
     _upCaption.text = SenkoLocalizedText(@"Uploaded");
     _downIcon.image = TintedIconNamed(@"glyph-arrow-down.png", 20.0f, kConnOn);
     _upIcon.image = TintedIconNamed(@"glyph-arrow-up.png", 20.0f, kAccentBlue);
+    _historyHeader.textColor = kInkMuted;
+    _historyHeader.text = SenkoLocalizedText(@"Connection history");
+    [self rebuildHistory];
     _subsHeader.text = SenkoLocalizedText(@"Subscriptions");
     for (SenkoStatsSubCard *card in _subCards) [card restyle];
 }
@@ -365,6 +402,16 @@ static const CGFloat kStatsGap = 12.0f;
         for (SenkoStatsSubCard *card in _subCards) {
             card.frame = CGRectMake(x, y, col, 86.0f);
             y += 86.0f + kStatsGap;
+        }
+    }
+    if ([_historyCards count]) {
+        _historyHeader.frame = CGRectMake(x + 4, y + 4, col - 8, 20);
+        y += 32;
+        for (UIView *card in _historyCards) {
+            card.frame = CGRectMake(x, y, col, 64);
+            [card viewWithTag:1].frame = CGRectMake(14, 9, col - 28, 23);
+            [card viewWithTag:2].frame = CGRectMake(14, 33, col - 28, 22);
+            y += 64 + kStatsGap;
         }
     }
     _scroll.contentSize = CGSizeMake(b.size.width, y + 8.0f + safe.bottom);

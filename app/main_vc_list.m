@@ -1404,7 +1404,29 @@ static BOOL SenkoServerMatchesQuery(SenkoServer *sv, NSString *shown, NSString *
     _table.alpha = locked ? 0.72f : 1.0f;
 }
 
+/* daemon replies can include addresses and credentials. only fixed labels
+   belong in the connection history */
+static NSString *SenkoFailureStage(NSString *message) {
+    NSString *text = [message lowercaseString];
+    if (![text length]) return nil;
+    static NSString * const stages[][2] = {
+        { @"daemon offline", @"Daemon is unreachable" },
+        { @"dns", @"DNS lookup failed" }, { @"does not resolve", @"DNS lookup failed" },
+        { @"certificate", @"Certificate error" }, { @"reality", @"REALITY" },
+        { @"tls", @"TLS" }, { @"authentication", @"Authentication failed" },
+        { @"routing:", @"Routing" }, { @"utun", @"Routing" },
+        { @"timed out", @"Connection timeout" }, { @"timeout", @"Connection timeout" },
+        { @"handshake", @"Handshake failed" }, { @"refused", @"Connection refused" },
+        { @"grpc", @"gRPC" }, { @"socks:", @"SOCKS" }
+    };
+    for (size_t i = 0; i < sizeof stages / sizeof stages[0]; ++i)
+        if ([text rangeOfString:stages[i][0]].location != NSNotFound) return stages[i][1];
+    return @"Connection failed";
+}
+
 - (void)setLastErr:(NSString *)msg {
+    [_failureStage release];
+    _failureStage = [SenkoFailureStage(msg) copy];
     NSString *shown = msg ? SenkoHumanReadableError(msg) : nil;
     [_lastErr release];
     _lastErr = shown ? [shown copy] : nil;
@@ -1416,7 +1438,8 @@ static BOOL SenkoServerMatchesQuery(SenkoServer *sv, NSString *shown, NSString *
     if (_lastAlertErr && [_lastAlertErr isEqualToString:shown]) return;
     [_lastAlertErr release];
     _lastAlertErr = [shown copy];
-    SenkoDialogAlert(@"Connection failed", shown, SenkoDialogMoodError);
+    NSString *title = SenkoLocalizedText(_failureStage);
+    SenkoDialogAlert(title, shown, SenkoDialogMoodError);
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv {

@@ -60,6 +60,10 @@
     NSMutableSet *_collapsedSubs;
     NSString     *_state;
     NSString     *_lastErr;
+    NSString     *_sessionProtocol;
+    NSString     *_failureStage;
+    CFTimeInterval _sessionStart;
+    BOOL          _stopRequested;
     NSString     *_lastAlertErr;
     int           _selectedSrvIdx;
     int           _menuSubIdx;

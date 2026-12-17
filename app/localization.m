@@ -738,6 +738,16 @@ static void SenkoBuildTranslations(void) {
     SenkoAddTranslation(@"Unknown error", @"Неизвестная ошибка");
 
 /* server sorting */
+    SenkoAddTranslation(@"Server switched", @"Смена сервера");
+    SenkoAddTranslation(@"Connection history", @"История подключений");
+    SenkoAddTranslation(@"Session ended", @"Сеанс завершён");
+    SenkoAddTranslation(@"Stopped by user", @"Отключено вручную");
+    SenkoAddTranslation(@"DNS lookup failed", @"Ошибка DNS");
+    SenkoAddTranslation(@"Certificate error", @"Ошибка сертификата");
+    SenkoAddTranslation(@"Authentication failed", @"Ошибка авторизации");
+    SenkoAddTranslation(@"Handshake failed", @"Ошибка рукопожатия");
+    SenkoAddTranslation(@"Connection timeout", @"Время ожидания истекло");
+    SenkoAddTranslation(@"Connection refused", @"Соединение отклонено");
     SenkoAddTranslation(@"★ Favorites", @"★ Избранное");
     SenkoAddTranslation(@"Add to favorites", @"В избранное");
     SenkoAddTranslation(@"Remove from favorites", @"Убрать из избранного");
@@ -928,6 +938,16 @@ static void SenkoBuildTranslations(void) {
     SenkoAddChineseTranslation(@"no servers to ping", @"没有可 Ping 的服务器");
     SenkoAddChineseTranslation(@"State", @"状态");
     SenkoAddChineseTranslation(@"Version", @"版本");
+    SenkoAddChineseTranslation(@"Server switched", @"切换服务器");
+    SenkoAddChineseTranslation(@"Connection history", @"连接历史");
+    SenkoAddChineseTranslation(@"Session ended", @"会话结束");
+    SenkoAddChineseTranslation(@"Stopped by user", @"手动断开");
+    SenkoAddChineseTranslation(@"DNS lookup failed", @"DNS 解析失败");
+    SenkoAddChineseTranslation(@"Certificate error", @"证书错误");
+    SenkoAddChineseTranslation(@"Authentication failed", @"身份验证失败");
+    SenkoAddChineseTranslation(@"Handshake failed", @"握手失败");
+    SenkoAddChineseTranslation(@"Connection timeout", @"连接超时");
+    SenkoAddChineseTranslation(@"Connection refused", @"连接被拒绝");
     SenkoAddChineseTranslation(@"★ Favorites", @"★ 收藏");
     SenkoAddChineseTranslation(@"Add to favorites", @"添加到收藏");
     SenkoAddChineseTranslation(@"Remove from favorites", @"取消收藏");

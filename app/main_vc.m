@@ -36,6 +36,8 @@ static void SenkoDisableInjectedStatusBadge(void) {
     [_rowName release];
     [_collapsedSubs release];
     [_state release];
+    [_sessionProtocol release];
+    [_failureStage release];
     [_lastErr release];
     [_lastAlertErr release];
     [_serverStatus release];

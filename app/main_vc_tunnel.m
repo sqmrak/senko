@@ -91,7 +91,47 @@ static NSString *SenkoFormatUptime(long seconds) {
     return SenkoLocalizedText(@"Tap to connect");
 }
 
+- (void)finishSession:(NSString *)reason {
+    CFTimeInterval now = CACurrentMediaTime();
+    if (!_sessionProtocol) return;
+    long seconds = _sessionStart ? (long)MAX(0.0, now - _sessionStart) : 0;
+    NSDictionary *entry = [NSDictionary dictionaryWithObjectsAndKeys:
+        [NSDate dateWithTimeIntervalSinceNow:-seconds], @"start",
+        [NSNumber numberWithLong:seconds], @"duration",
+        _sessionProtocol, @"protocol", reason, @"reason", nil];
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    NSMutableArray *rows = [NSMutableArray arrayWithObject:entry];
+    for (id row in [defaults arrayForKey:SENKO_HISTORY_KEY]) {
+        if ([rows count] == 20) break;
+        if ([row isKindOfClass:[NSDictionary class]]) [rows addObject:row];
+    }
+    [defaults setObject:rows forKey:SENKO_HISTORY_KEY];
+    [_sessionProtocol release];
+    _sessionProtocol = nil;
+    _sessionStart = 0;
+    _stopRequested = NO;
+}
+
+- (void)recordTunnelState {
+    BOOL connected = [_state isEqualToString:@"connected"];
+    if (!connected && ![_state isEqualToString:@"connecting"]) {
+        [self finishSession:_failureStage ?: (_stopRequested ? @"Stopped by user" :
+            _sessionStart ? @"Session ended" : @"Connection failed")];
+        return;
+    }
+    if (!_sessionStart) {
+        SenkoServer *server = [self serverByIndex:_selectedSrvIdx];
+        NSString *proto = _selectedBackend == SenkoBackendAmneziaWG ? @"AmneziaWG"
+            : server && server->supported ? server->proto : nil;
+        [_sessionProtocol release];
+        _sessionProtocol = [([proto length] ? proto : @"VPN") copy];
+        if (connected)
+            _sessionStart = CACurrentMediaTime() - (_tunnelUptimeKnown ? MAX(0L, _tunnelUptime) : 0);
+    }
+}
+
 - (void)applyState {
+    [self recordTunnelState];
     BOOL connecting = [_state isEqualToString:@"connecting"];
     BOOL connected = [_state isEqualToString:@"connected"];
 /* the connect reply carries a state but no clock, and nothing polled STATUS
@@ -192,6 +232,7 @@ static void senkoClearStatus(void) {
         BOOL awgLive = [s isEqualToString:@"connecting"] ||
                        [s isEqualToString:@"connected"];
         if (awgLive) {
+            _stopRequested = YES;
             [self setToggleBusy:YES];
             [_ctl stopAWG:^(NSString *stopReply) {
                 NSString *stopClean = [stopReply stringByTrimmingCharactersInSet:
@@ -263,9 +304,11 @@ static void senkoClearStatus(void) {
     }
     [self setToggleBusy:YES];
     if (on) {
+        _stopRequested = YES;
         if ([SenkoNativeVPN available]) {
             [_nativeVPN stopWithCompletion:^(NSError *nativeError) {
                 if (nativeError) {
+                    _stopRequested = NO;
                     [self setLastErr:[nativeError localizedDescription]];
                     [self applyState];
                     [self setToggleBusy:NO];
@@ -393,6 +436,7 @@ static void senkoClearStatus(void) {
 
 - (void)switchActiveServerIndex:(int)idx {
     if (_busy || _activeBackend != SenkoBackendServer) return;
+    [self finishSession:@"Server switched"];
     [NSObject cancelPreviousPerformRequestsWithTarget:self
                                              selector:@selector(refresh)
                                                object:nil];
@@ -536,6 +580,10 @@ static void senkoClearStatus(void) {
     [[NSUserDefaults standardUserDefaults] setInteger:_selectedBackend forKey:SENKO_SELECTED_BACKEND_KEY];
     [[NSUserDefaults standardUserDefaults] synchronize];
     [self setToggleBusy:YES];
+    [_state release];
+    _state = [@"connecting" copy];
+    [self setLastErr:nil];
+    [self applyState];
     SetStatusDefault(_statusLabel, @"starting amneziawg...");
     [_ctl disconnectReply:^(NSString *reply) {
         if (!reply || [reply hasPrefix:@"ERR "] ||

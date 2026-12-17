@@ -147,6 +147,7 @@ void SenkoRelocalizeAllWindows(void);
 @end
 
 /* the tunnel session and subscription usage, read from the daemon on its own */
+#define SENKO_HISTORY_KEY @"senko.connection.history"
 @interface StatsVC : UIViewController
 @end
 
