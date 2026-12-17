@@ -8,6 +8,7 @@
 #import "ui_theme.h"
 #import "crash_report.h"
 #import "card_kit.h"
+#include "traffic_history.h"
 
 enum {
     SenkoStatsState = 0,
@@ -106,6 +107,38 @@ static const CGFloat kStatsGap = 12.0f;
 
 @end
 
+@interface SenkoRateGraph : UIView {
+@public
+    senko_traffic_history_t history;
+}
+@end
+
+@implementation SenkoRateGraph
+- (void)drawRect:(CGRect)rect {
+    (void)rect;
+    if (history.count < 2) return;
+    CGContextRef ctx = UIGraphicsGetCurrentContext();
+    CGFloat w = self.bounds.size.width - 4.0f;
+    CGFloat h = self.bounds.size.height - 4.0f;
+    double peak = 1;
+    for (unsigned d = 0; d < 2; ++d)
+        for (unsigned i = 0; i < history.count; ++i)
+            peak = fmax(peak, history.rate[d][i]);
+    CGContextSetLineWidth(ctx, 2.0f);
+    CGContextSetLineJoin(ctx, kCGLineJoinRound);
+    for (unsigned d = 0; d < 2; ++d) {
+        [(d ? kAccentBlue : kConnOn) setStroke];
+        for (unsigned i = 0; i < history.count; ++i) {
+            CGFloat x = 2 + w * (1 - (CGFloat)i / (SENKO_RATE_SAMPLES - 1));
+            CGFloat y = 2 + h * (1 - senko_traffic_rate(&history, d, i) / peak);
+            if (i) CGContextAddLineToPoint(ctx, x, y);
+            else CGContextMoveToPoint(ctx, x, y);
+        }
+        CGContextStrokePath(ctx);
+    }
+}
+@end
+
 @implementation StatsVC {
     UIScrollView *_scroll;
     SenkoCardView *_hero;
@@ -137,12 +170,7 @@ static const CGFloat kStatsGap = 12.0f;
     long _uptime;
     CFTimeInterval _uptimeAt;
     BOOL _uptimeKnown;
-    BOOL _trafficKnown;
-    uint64_t _up;
-    uint64_t _down;
-    double _upRate;
-    double _downRate;
-    CFTimeInterval _sampleAt;
+    SenkoRateGraph *_graph;
     BOOL _awg;
 }
 
@@ -150,6 +178,7 @@ static const CGFloat kStatsGap = 12.0f;
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [_timer invalidate];
     [_scroll release];
+    [_graph release];
     [_hero release];
     [_heroDot release];
     [_heroState release];
@@ -235,6 +264,11 @@ static const CGFloat kStatsGap = 12.0f;
     _upRateLabel = [SenkoCardLabel(_upCard, SenkoFontBody(14.0f, NO), kInkMuted,
                                    NSTextAlignmentLeft) retain];
 
+    _graph = [[SenkoRateGraph alloc] initWithFrame:CGRectZero];
+    _graph.opaque = NO;
+    _graph.backgroundColor = [UIColor clearColor];
+    _graph.contentMode = UIViewContentModeRedraw;
+    [_hero addSubview:_graph];
     _subsHeader = [SenkoCardLabel(_scroll, SenkoFontBody(14.0f, YES), kInkMuted,
                                   NSTextAlignmentLeft) retain];
     _subsHeader.hidden = YES;
@@ -297,12 +331,14 @@ static const CGFloat kStatsGap = 12.0f;
     CGFloat x = floorf((b.size.width - col) * 0.5f);
     CGFloat y = 16.0f;
 
-    _hero.frame = CGRectMake(x, y, col, 132.0f);
+    CGFloat heroHeight = _graph->history.count ? 196.0f : 132.0f;
+    _hero.frame = CGRectMake(x, y, col, heroHeight);
+    _graph.frame = CGRectMake(16, 124, col - 32, heroHeight - 132);
     _heroDot.frame = CGRectMake(18.0f, 21.0f, 10.0f, 10.0f);
     _heroState.frame = CGRectMake(36.0f, 15.0f, col - 54.0f, 22.0f);
     _heroUptime.frame = CGRectMake(16.0f, 40.0f, col - 32.0f, 52.0f);
     _heroServer.frame = CGRectMake(18.0f, 98.0f, col - 36.0f, 22.0f);
-    y += 132.0f + kStatsGap;
+    y += heroHeight + kStatsGap;
 
     CGFloat half = floorf((col - kStatsGap) * 0.5f);
     CGRect left = CGRectMake(x, y, half, 112.0f);
@@ -354,11 +390,12 @@ static const CGFloat kStatsGap = 12.0f;
         uptime = SenkoStatsUptimeText(_uptime + (long)(CACurrentMediaTime() - _uptimeAt));
     _heroUptime.text = uptime ? uptime : @"—";
     NSString *server = _awg ? @"AmneziaWG" : ([_serverName length] ? _serverName : nil);
-    _heroServer.text = connected && server ? server : (server ? server : @"—");
-    _downValue.text = _trafficKnown ? SenkoFormatBytes(_down) : @"—";
-    _upValue.text = _trafficKnown ? SenkoFormatBytes(_up) : @"—";
-    _downRateLabel.text = _trafficKnown ? SenkoFormatRate(_downRate) : @"—";
-    _upRateLabel.text = _trafficKnown ? SenkoFormatRate(_upRate) : @"—";
+    _heroServer.text = server ?: @"—";
+    const senko_traffic_history_t *h = &_graph->history;
+    _downValue.text = h->known ? SenkoFormatBytes(h->down) : @"—";
+    _upValue.text = h->known ? SenkoFormatBytes(h->up) : @"—";
+    _downRateLabel.text = h->count ? SenkoFormatRate(senko_traffic_rate(h, 0, 0)) : @"—";
+    _upRateLabel.text = h->count ? SenkoFormatRate(senko_traffic_rate(h, 1, 0)) : @"—";
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -409,18 +446,10 @@ static const CGFloat kStatsGap = 12.0f;
 }
 
 - (void)applyTrafficKnown:(BOOL)known up:(uint64_t)up down:(uint64_t)down {
-    CFTimeInterval now = CACurrentMediaTime();
-    if (known && _trafficKnown && _sampleAt > 0.0 && now - _sampleAt > 0.2 &&
-        up >= _up && down >= _down) {
-        _upRate = (double)(up - _up) / (now - _sampleAt);
-        _downRate = (double)(down - _down) / (now - _sampleAt);
-    } else if (!known) {
-        _upRate = _downRate = 0.0;
-    }
-    _trafficKnown = known;
-    _up = up;
-    _down = down;
-    _sampleAt = known ? now : 0.0;
+    BOOL visible = _graph->history.count > 0;
+    senko_traffic_sample(&_graph->history, known, down, up, CACurrentMediaTime());
+    if (visible != (_graph->history.count > 0)) [self layoutStats];
+    [_graph setNeedsDisplay];
 }
 
 /* one status and one counter request per second at most: a poll still in
@@ -440,6 +469,8 @@ static const CGFloat kStatsGap = 12.0f;
         if (generation != _generation) return;
         [self setStateText:state];
         BOOL connected = [state isEqualToString:@"connected"];
+        if (connected && _uptimeKnown && uptime >= 0 && uptime < _uptime)
+            [self applyTrafficKnown:NO up:0 down:0];
         _uptimeKnown = connected && uptime >= 0;
         _uptime = uptime;
         _uptimeAt = CACurrentMediaTime();
@@ -463,6 +494,7 @@ static const CGFloat kStatsGap = 12.0f;
        backend's whichever it is */
     void (^askDaemon)(void) = ^{
         [_ctl statusStateWithUptime:^(NSString *state, long uptime) {
+            if (generation != _generation) return;
             if ([state isEqualToString:@"connected"] || [state isEqualToString:@"connecting"]) {
                 _awg = NO;
                 gotState(state, uptime, NO);
@@ -471,6 +503,7 @@ static const CGFloat kStatsGap = 12.0f;
 /* the server backend idles while amneziawg runs the tunnel, so the profile's
    own status is the one to show then */
             [_ctl awgStatusWithUptime:^(NSString *awg, long awgUptime) {
+                if (generation != _generation) return;
                 NSString *clean = [awg stringByTrimmingCharactersInSet:
                                    [NSCharacterSet whitespaceAndNewlineCharacterSet]];
                 _awg = [clean isEqualToString:@"connected"] || [clean isEqualToString:@"connecting"];
@@ -483,6 +516,7 @@ static const CGFloat kStatsGap = 12.0f;
         return;
     }
     [_native status:^(NSInteger status, NSDate *connectedDate) {
+        if (generation != _generation) return;
         BOOL live = status == 3 || status == 2 || status == 4;
         if (!live) {
             askDaemon();
