@@ -578,9 +578,9 @@ needs = ["native"]
 # one universal package, every path under /var/jb except the preferences plist.
 # the payload is the same on rootful and rootless systems, postinst links the rootful layout
 [deb.release]
-output = "${DEB_DIR}/senko-v${field:packaging/DEBIAN/control:Version}.deb"
+output = "${DEB_DIR}/Senko-v${field:packaging/DEBIAN/control:Version}.deb"
 control = "packaging/DEBIAN/control"
-packages = "${DEB_DIR}/senko-v${field:packaging/DEBIAN/control:Version}.Packages"
+packages = "${DEB_DIR}/Senko-v${field:packaging/DEBIAN/control:Version}.Packages"
 scripts = { postinst = "packaging/DEBIAN/postinst", postrm = "packaging/DEBIAN/postrm", prerm = "packaging/DEBIAN/prerm" }
 needs = ["version", "test", "test-native", "native", "check-senko", "check-senkod", "check-senkoctl",
          "check-senkotlsfix", "check-senkostatus", "check-tunnel"]

@@ -117,12 +117,12 @@ remove: `dpkg -r com.senko.daemon`
 ## build
 
 ```bash
-meow build deb
+meow build release
 ```
 
-`meow build` with no name does the same. [meow](https://github.com/sqmrak/meow) compiles each source once per slice in parallel, keeps a content cache in `build/.meow`, and runs the host tests, the Go core tests, the dependency builds (openssl, quic, mbedtls), the packet tunnel extension, the packaging and the deb checks as one graph. `meow plan deb` prints the commands and what is stale, `meow build senkod-fat` builds one binary.
+`meow build` with no name does the same. [meow](https://github.com/sqmrak/meow) compiles each source once per slice in parallel, keeps a content cache in `build/.meow`, and runs the host tests, the Go core tests, the dependency builds (openssl, quic, mbedtls), the packet tunnel extension, the packaging and the deb checks as one graph. `meow plan release` prints the commands and what is stale, `meow build senkod-fat` builds one binary.
 
-needs `SENKO_TC SENKO_SDK_V7 SENKO_SDK_V64 SENKO_SDK_VE SENKO_CRT_V7 SENKO_OSSL_V7 SENKO_OSSL_V64 SENKO_MBED SENKO_GO SENKO_CORE_SRC SENKO_NGTCP2_SRC SENKO_NGHTTP3_SRC SENKO_QUIC`, outputs `senko-v<version>.deb` next to the sources, or in `SENKO_DEB_DIR`. openssl, quic and mbedtls build only while their outputs are missing, delete a marker to rebuild one.
+needs `SENKO_TC SENKO_SDK_V7 SENKO_SDK_V64 SENKO_SDK_VE SENKO_CRT_V7 SENKO_OSSL_V7 SENKO_OSSL_V64 SENKO_MBED SENKO_GO SENKO_CORE_SRC SENKO_NGTCP2_SRC SENKO_NGHTTP3_SRC SENKO_QUIC`, outputs `Senko-v<version>.deb` next to the sources, or in `SENKO_DEB_DIR`. openssl, quic and mbedtls build only while their outputs are missing, delete a marker to rebuild one.
 
 `meow build test-native` runs the Go TUN tests with the race detector. set `SENKO_GO` and `SENKO_CORE_SRC` to the pinned toolchain and core checkout. the package build runs these tests too.
 
