@@ -19,12 +19,18 @@
 
 - vless: tcp, tls, reality, websocket, xhttp, grpc
 - vmess: aead, tcp, tls, websocket, xhttp, grpc; below ios 12 tcp, udp and dns
-- hysteria2: salamander, pinned certificate; below ios 12 tcp and dns only; xray `quicParams` rates and timers are not imported
+- hysteria2: salamander, pinned certificate; below ios 12 tcp and dns only
 - amneziawg
 - socks5, http(s)
 
 subscriptions: uri lists, base64, happ, xray/sing-box json, clash yaml, shadowrocket/surge ini. up to 1024 catalog entries, including alternate transports and unsupported rows.
 links: `incy://add/`, `incy://import/` and `incy://crypt1/` open into a subscription (the name comes from the crypt1 `n` field or the url fragment) or a node; incy routing and control links are refused.
+
+## servers and statistics
+
+- hold a server and tap the star. favorites follow the server link without its display name
+- statistics shows the last 60 speed samples and up to 20 sessions observed by the app. history keeps the protocol, start time, duration and a short reason
+- xray hysteria2 import reads `finalmask.quicParams` fields `brutalUp`, `brutalDown`, `congestion`, `maxIdleTimeout`, `keepAlivePeriod` and `udpHop.ports`. senko-core gets both rates. the embedded client advertises the receive rate and negotiates brutal uploads with the server. its congestion callbacks use the private layout of ngtcp2 1.25.0
 
 ## subscriptions
 
@@ -63,7 +69,7 @@ links: `incy://add/`, `incy://import/` and `incy://crypt1/` open into a subscrip
 
 - import a Karing ZIP through add, import from file; existing subscriptions are kept
 - settings, backup, export Karing backup writes `Documents/senko-karing.backup.zip`
-- the archive contains servers and subscriptions, not settings or routing rules
+- the archive contains servers and subscriptions, including hysteria2 port lists. settings, favorites, history and routing rules stay on the device
 - the export fails if a server uses settings that cannot be represented without loss
 - imports reject certificate pins and other connection options the parser cannot preserve
 
@@ -73,7 +79,10 @@ links: `incy://add/`, `incy://import/` and `incy://crypt1/` open into a subscrip
 - happ profile: the `routing` header or a `happ://routing/` line of a subscription
 - profile applies at the next connect; unmatched traffic follows `GlobalProxy`
 - geosite and geoip: `Geoipurl` and `Geositeurl` of the profile, loyalsoldier by default, kept per tag in `/var/root/Library/Preferences/senko-geo`
-- not matched: `regexp:` and `ext:` entries, dns fields of the profile
+- profile `regexp:` entries use the embedded matcher for simple patterns up to 128 bytes. groups, character classes and counted repetitions require senko-core (RE2). `ext:` entries are skipped
+- `RemoteDNSType` and `DomesticDNSType` accept `udp` with a public ipv4 address in `RemoteDNSIP` or `DomesticDNSIP`. the embedded utun relay sends queries for direct domains to the domestic resolver through the tunnel
+- senko-core accepts `doh` and `https` with a resolver name or https url in `RemoteDNSDomain` or `DomesticDNSDomain`. the default path is `/dns-query`. `FakeDNS` takes precedence over upstream resolvers. `DnsHosts` maps up to 16 exact names to public ipv4 addresses and needs a resolver or FakeDNS
+- with these dns options senko-core intercepts port 53 for A and AAAA queries and refuses other query types. profiles that require senko-core cannot fall back to the embedded relay
 - app rules: utun backend and amneziawg, the app is the process that holds the socket, safari pages on ios 8 and later are not caught
 - amneziawg with rules: direct and blocked flows leave through the local stack, domain block rules do not apply
 - app rules skip senko-core (auto picks utun); geo rules reach it through the geosite.dat and geoip.dat of the geo directory
