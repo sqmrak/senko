@@ -6,6 +6,7 @@ NSString *SenkoControlStateFromReply(NSString *reply, long *uptime);
 @public
     int      index;
     BOOL     selected;
+    BOOL     favorite;
     int      group;
     NSString *proto;
     NSString *net;

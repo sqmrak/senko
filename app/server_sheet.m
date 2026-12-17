@@ -5,6 +5,7 @@
 
 #include <math.h>
 
+NSString * const SenkoServerSheetActionFavorite = @"favorite";
 NSString * const SenkoServerSheetActionConnect = @"connect";
 NSString * const SenkoServerSheetActionPing    = @"ping";
 NSString * const SenkoServerSheetActionCopy    = @"copy";
@@ -148,6 +149,7 @@ static void ServerPingButtonBusy(UIButton *button, BOOL busy) {
 - (id)initWithServer:(SenkoServer *)server
                 ping:(NSNumber *)ping
               source:(NSString *)source
+            favorite:(BOOL)favorite
               active:(BOOL)active
            canMutate:(BOOL)canMutate
             delegate:(id<SenkoServerSheetDelegate>)delegate {
@@ -214,6 +216,15 @@ static void ServerPingButtonBusy(UIButton *button, BOOL busy) {
     if (!flag) _badge.contentMode = UIViewContentModeScaleAspectFit;
     [_content addSubview:_badge];
 
+    if ([server->identity length]) {
+        _star = [UIButton buttonWithType:UIButtonTypeCustom];
+        _star.titleLabel.font = [UIFont systemFontOfSize:26.0f];
+        [_star setTitle:favorite ? @"★" : @"☆" forState:UIControlStateNormal];
+        [_star setTitleColor:kAccentBlue forState:UIControlStateNormal];
+        _star.accessibilityLabel = SenkoLocalizedText(favorite ? @"Remove from favorites" : @"Add to favorites");
+        [_star addTarget:self action:@selector(starTapped) forControlEvents:UIControlEventTouchUpInside];
+        [_content addSubview:_star];
+    }
     _title = [self makeLabel:19.0f bold:YES muted:NO];
     NSString *plain = SenkoServerDisplayName(server->remark);
     _title.text = [plain length] ? plain : (server->host ? server->host : @"server");
@@ -424,7 +435,8 @@ static void ServerPingButtonBusy(UIButton *button, BOOL busy) {
     CGFloat y = 4.0f;
     _badge.frame = CGRectMake(pad, y + 2.0f, 34.0f, 34.0f);
     CGFloat headTextX = pad + 34.0f + 12.0f;
-    CGFloat headTextW = cardW - headTextX - 48.0f;
+    _star.frame = CGRectMake(cardW - 54.0f, y, 44.0f, 44.0f);
+    CGFloat headTextW = cardW - headTextX - (_star ? 58.0f : 48.0f);
     if (headTextW < 40.0f) headTextW = 40.0f;
     _title.frame = CGRectMake(headTextX, y, headTextW, 22.0f);
     _subtitle.frame = CGRectMake(headTextX, y + 22.0f, headTextW, 18.0f);
@@ -582,6 +594,15 @@ static void ServerPingButtonBusy(UIButton *button, BOOL busy) {
 - (void)report:(NSString *)action {
     if ([_delegate respondsToSelector:@selector(serverSheet:didChooseAction:serverIndex:)])
         [_delegate serverSheet:self didChooseAction:action serverIndex:_server->index];
+}
+
+- (NSString *)serverIdentity {
+    return _server->identity;
+}
+
+- (void)starTapped {
+    [self report:SenkoServerSheetActionFavorite];
+    [self dismiss];
 }
 
 - (void)primaryTapped {

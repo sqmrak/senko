@@ -598,7 +598,18 @@ static int SenkoSortRank(NSNumber *ms) {
     return out;
 }
 
+static NSString * const kSenkoFavorites = @"senko.server.favorites";
+enum { SenkoFavoritesFilter = -3 };
+
 - (void)rebuildSections {
+    NSArray *saved = [[NSUserDefaults standardUserDefaults] stringArrayForKey:kSenkoFavorites];
+    NSSet *favorites = [saved count] ? [NSSet setWithArray:saved] : nil;
+    BOOL onlyFavorites = [_pickerFilter intValue] == SenkoFavoritesFilter;
+    if (onlyFavorites && ![favorites count]) {
+        [_pickerFilter release];
+        _pickerFilter = nil;
+        onlyFavorites = NO;
+    }
     NSMutableArray *secs = [NSMutableArray array];
     NSMutableArray *manual = [NSMutableArray array];
     NSMutableDictionary *bySub = [NSMutableDictionary dictionary];
@@ -606,6 +617,9 @@ static int SenkoSortRank(NSNumber *ms) {
     NSMutableDictionary *rowNames = [NSMutableDictionary dictionary];
 
     for (SenkoServer *sv in _servers) {
+        /* filter before folding so a different transport cannot hide a saved server */
+        sv->favorite = [sv->identity length] && [favorites containsObject:sv->identity];
+        if (onlyFavorites && !sv->favorite) continue;
         if (sv->group >= 0) {
             NSNumber *key = [NSNumber numberWithInt:sv->group];
             if (![flagBySub objectForKey:key]) {
@@ -727,6 +741,10 @@ static BOOL SenkoServerMatchesQuery(SenkoServer *sv, NSString *shown, NSString *
 - (void)applyPickerFilterTo:(NSMutableArray *)secs {
     NSMutableArray *titles = [NSMutableArray arrayWithObject:SenkoLocalizedText(@"All")];
     NSMutableArray *keys = [NSMutableArray arrayWithObject:[NSNull null]];
+    if ([[[NSUserDefaults standardUserDefaults] stringArrayForKey:kSenkoFavorites] count]) {
+        [titles addObject:SenkoLocalizedText(@"★ Favorites")];
+        [keys addObject:[NSNumber numberWithInt:SenkoFavoritesFilter]];
+    }
     for (NSDictionary *sec in secs) {
         NSNumber *key = [sec objectForKey:@"subIdx"];
         NSString *flag = [sec objectForKey:@"flag"];
@@ -750,7 +768,8 @@ static BOOL SenkoServerMatchesQuery(SenkoServer *sv, NSString *shown, NSString *
     NSString *query = [_pickerQuery stringByTrimmingCharactersInSet:
                        [NSCharacterSet whitespaceAndNewlineCharacterSet]];
     BOOL awgOnly = _pickerFilter && [_pickerFilter isEqualToNumber:awgKey];
-    _awgRowShown = hasAWG && (![query length] ||
+    BOOL onlyFavorites = [_pickerFilter intValue] == SenkoFavoritesFilter;
+    _awgRowShown = !onlyFavorites && hasAWG && (![query length] ||
         [@"AmneziaWG" rangeOfString:query options:NSCaseInsensitiveSearch].location != NSNotFound);
 
     NSMutableArray *shown = [NSMutableArray array];
@@ -763,7 +782,9 @@ static BOOL SenkoServerMatchesQuery(SenkoServer *sv, NSString *shown, NSString *
             [shown addObject:only];
             continue;
         }
-        if (_pickerFilter && subIdx != [_pickerFilter intValue]) continue;
+        if (onlyFavorites) {
+            if (![[sec objectForKey:@"rows"] count]) continue;
+        } else if (_pickerFilter && subIdx != [_pickerFilter intValue]) continue;
         if ([query length]) {
             NSMutableArray *rows = [NSMutableArray array];
             for (SenkoServer *sv in [sec objectForKey:@"rows"]) {
@@ -795,7 +816,7 @@ static BOOL SenkoServerMatchesQuery(SenkoServer *sv, NSString *shown, NSString *
     if (autoOn && picked && [self isTunnelActive] && _activeBackend == SenkoBackendServer)
         subtitle = [self nameForServer:picked];
     BOOL awgOnly = _pickerFilter && [_pickerFilter intValue] == -2;
-    [_picker setAutoVisible:[_servers count] > 0 && ![_pickerQuery length] && !awgOnly
+    [_picker setAutoVisible:[_servers count] > 0 && ![_pickerQuery length] && !awgOnly && [_pickerFilter intValue] != SenkoFavoritesFilter
                      picked:autoOn
                    subtitle:subtitle];
 }
@@ -1884,6 +1905,8 @@ static BOOL SenkoServerMatchesQuery(SenkoServer *sv, NSString *shown, NSString *
     NSNumber *msVal = sv ? [self bestPingForServer:sv] : nil;
     NSString *shown = sv ? [_rowName objectForKey:
         [NSNumber numberWithInt:sv->index]] : nil;
+    if (sv && sv->favorite && [shown length])
+        shown = [@"★ " stringByAppendingString:shown];
     [cell configureWithServer:sv picked:picked pingVal:msVal
                   displayName:shown];
     [cell setPingTarget:self action:@selector(serverPingTapped:)
@@ -1996,6 +2019,7 @@ static BOOL SenkoServerMatchesQuery(SenkoServer *sv, NSString *shown, NSString *
               initWithServer:server
                         ping:[self bestPingForServer:server]
                       source:source
+                    favorite:server->favorite
                       active:active
                    canMutate:![self isListMutationLocked] && server->group < 0
                     delegate:self];
@@ -2014,10 +2038,21 @@ static BOOL SenkoServerMatchesQuery(SenkoServer *sv, NSString *shown, NSString *
 - (void)serverSheet:(SenkoServerSheet *)sheet
     didChooseAction:(NSString *)action
         serverIndex:(int)index {
-    (void)sheet;
     SenkoServer *server = [self serverByIndex:index];
+    if ([action isEqualToString:SenkoServerSheetActionFavorite]) {
+        NSString *identity = [sheet serverIdentity];
+        if (sheet != _sheet || ![identity length]) return;
+        NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+        NSMutableArray *saved = [[defaults stringArrayForKey:kSenkoFavorites] mutableCopy];
+        if (!saved) saved = [[NSMutableArray alloc] init];
+        if ([saved containsObject:identity]) [saved removeObject:identity];
+        else [saved addObject:identity];
+        [defaults setObject:saved forKey:kSenkoFavorites];
+        [saved release];
+        [self reloadPickerList];
+        return;
+    }
     if (!server) return;
-
     if ([action isEqualToString:SenkoServerSheetActionConnect]) {
         if ([self isTunnelActive] && _activeBackend == SenkoBackendAmneziaWG) {
             SetStatusDefault(_statusLabel, @"disconnect to switch backend");

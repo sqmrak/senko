@@ -738,6 +738,9 @@ static void SenkoBuildTranslations(void) {
     SenkoAddTranslation(@"Unknown error", @"Неизвестная ошибка");
 
 /* server sorting */
+    SenkoAddTranslation(@"★ Favorites", @"★ Избранное");
+    SenkoAddTranslation(@"Add to favorites", @"В избранное");
+    SenkoAddTranslation(@"Remove from favorites", @"Убрать из избранного");
     SenkoAddTranslation(@"Sort servers", @"Сортировка серверов");
     SenkoAddTranslation(@"Stored order", @"Как сохранено");
     SenkoAddTranslation(@"By name", @"По названию");
@@ -925,6 +928,9 @@ static void SenkoBuildTranslations(void) {
     SenkoAddChineseTranslation(@"no servers to ping", @"没有可 Ping 的服务器");
     SenkoAddChineseTranslation(@"State", @"状态");
     SenkoAddChineseTranslation(@"Version", @"版本");
+    SenkoAddChineseTranslation(@"★ Favorites", @"★ 收藏");
+    SenkoAddChineseTranslation(@"Add to favorites", @"添加到收藏");
+    SenkoAddChineseTranslation(@"Remove from favorites", @"取消收藏");
     SenkoAddChineseTranslation(@"Sort servers", @"服务器排序");
     SenkoAddChineseTranslation(@"Stored order", @"保存的顺序");
     SenkoAddChineseTranslation(@"By name", @"按名称");

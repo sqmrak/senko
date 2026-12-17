@@ -6,6 +6,7 @@
 
 /* the sheet reports intent and never touches the daemon itself, so the main
    controller keeps owning selection, connection, and list mutation */
+extern NSString * const SenkoServerSheetActionFavorite;
 extern NSString * const SenkoServerSheetActionConnect;
 extern NSString * const SenkoServerSheetActionPing;
 extern NSString * const SenkoServerSheetActionCopy;
@@ -32,6 +33,7 @@ extern NSString * const SenkoServerSheetActionDelete;
     UIPanGestureRecognizer *_pan;
     UIView   *_grabber;
     UIButton *_close;
+    UIButton *_star;
     UIImageView *_badge;
     UILabel  *_title;
     UILabel  *_subtitle;
@@ -55,12 +57,14 @@ extern NSString * const SenkoServerSheetActionDelete;
 - (id)initWithServer:(SenkoServer *)server
                 ping:(NSNumber *)ping
               source:(NSString *)source
+            favorite:(BOOL)favorite
               active:(BOOL)active
            canMutate:(BOOL)canMutate
             delegate:(id<SenkoServerSheetDelegate>)delegate;
 
 /* the link arrives from the daemon after the sheet is already on screen */
 - (void)setLink:(NSString *)link;
+- (NSString *)serverIdentity;
 
 /* a ping started from the sheet reports back into the same row */
 - (void)setPingResult:(NSNumber *)ms;
