@@ -1015,6 +1015,13 @@ int main(void) {
        strcmp(s.engine.store.subs[0].header, "Authorization: Bearer abc+test") == 0);
 
     size_t n_now = s.engine.store.n;
+    const char *before_empty = g_fetch.blob;
+    g_fetch.blob = "[]";
+    write(cli, "REFRESH 0\n", 10);
+    exchange(&s, cli, buf, sizeof buf);
+    ok("empty reply names the unchanged list", strstr(buf, "saved list unchanged") != NULL);
+    ok("empty reply keeps the catalog", s.engine.store.n == n_now);
+    g_fetch.blob = before_empty;
     g_fetch.fail_next = 1;
     write(cli, "REFRESH 0\n", 10);
     exchange(&s, cli, buf, sizeof buf);

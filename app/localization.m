@@ -1613,6 +1613,8 @@ static NSString *SenkoNetworkErrorTextForLanguage(NSString *text, NSInteger lang
         { @"the server certificate is not trusted: it is self-signed or from an unknown issuer", @"Сертификат сервера не подтверждён доверенным центром. Проверьте сертификат сервера.", @"服务器证书不受信任。请检查服务器证书及签发机构。" },
         { @"the server certificate has expired", @"Срок сертификата сервера истёк по часам устройства. Проверьте дату устройства и сертификат.", @"按设备时间，服务器证书已过期。请检查设备日期和证书。" },
         { @"the server certificate is not valid yet: check the device date and the certificate dates", @"Сертификат сервера ещё не действует по часам устройства. Проверьте дату устройства и сертификат.", @"按设备时间，服务器证书尚未生效。请检查设备日期和证书。" },
+        { @"subscription response has no usable profiles, saved list unchanged", @"В ответе подписки нет подходящих профилей. Сохранённый список не изменён.", @"订阅响应中没有可用配置，已保存的列表未更改。" },
+        { @"not enough space to refresh the server list", @"Недостаточно места для обновления списка серверов.", @"空间不足，无法刷新服务器列表。" },
         { @"REALITY did not accept the connection: check the public key, the short id and the SNI", @"Не удалось подтвердить сервер REALITY. Проверьте публичный ключ, short ID и SNI.", @"无法验证 REALITY 服务器。请检查公钥、short ID 和 SNI。" },
         { @"the server has no such path (HTTP 404): check the path", @"Сервер не нашёл указанный путь (HTTP 404). Проверьте путь подключения.", @"服务器找不到指定路径（HTTP 404）。请检查连接路径。" },
         { @"the server rejected the request (HTTP 400): check the path and the transport type", @"Сервер отклонил запрос (HTTP 400). Проверьте путь и тип транспорта.", @"服务器拒绝了请求（HTTP 400）。请检查路径和传输类型。" },

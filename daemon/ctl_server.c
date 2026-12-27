@@ -1813,16 +1813,19 @@ static int refresh_result(ctl_server_t *s, int si, int rc,
     cfg_import_stats_t stats;
     char skipped[160];
     int moved[STORE_MAX_SERVERS];
-    if (store_refresh_sub_ex(&s->engine.store, (size_t)si, (const char *)blob, blen,
-                             &added, &stats, moved) != STORE_OK) {
+    store_status_t status = store_refresh_sub_ex(&s->engine.store, (size_t)si,
+                                                (const char *)blob, blen, &added, &stats, moved);
+    if (status == STORE_ERR_FULL) {
+        snprintf(msg, cap, "not enough space to refresh the server list");
+        return -1;
+    }
+    if (status != STORE_OK) {
 /* "parse failed" tells the user nothing they can act on, and the two answers a
    panel actually gives instead of a feed are both nameable */
         const char *why = cfg_reject_reason((const char *)blob, blen,
                                             s->engine.store.subs[si].url);
-        cfg_import_stats_text(&stats, skipped, sizeof skipped);
         if (why) snprintf(msg, cap, "%s", why);
-        else if (skipped[0]) snprintf(msg, cap, "no server senko can run (%s)", skipped);
-        else snprintf(msg, cap, "refresh parse failed");
+        else snprintf(msg, cap, "subscription response has no usable profiles, saved list unchanged");
         return -1;
     }
     cfg_import_stats_text(&stats, skipped, sizeof skipped);
