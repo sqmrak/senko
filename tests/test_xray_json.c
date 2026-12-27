@@ -321,7 +321,7 @@ static void test_ip_fronted_panel(void) {
         "\"streamSettings\":{\"network\":\"grpc\",\"security\":\"reality\","
         "\"grpcSettings\":{\"serviceName\":\"service\",\"authority\":\"\",\"mode\":false},"
         "\"realitySettings\":{\"serverName\":\"grpc.example\",\"fingerprint\":\"chrome\","
-        "\"publicKey\":\"" PBK "\",\"shortId\":\"ab\"}}}]}]";
+        "\"password\":\"" PBK "\",\"publicKey\":\"old\",\"shortId\":\"ab\"}}}]}]";
     static vl_server_t nodes[8];
     size_t count = 0;
     cfg_import_stats_t stats;
@@ -336,6 +336,7 @@ static void test_ip_fronted_panel(void) {
        nodes[1].keepalive_seconds == 10 && !strcmp(nodes[1].congestion, "brutal"));
     ok("xray hysteria is retained", count >= 2 && nodes[1].proto == VL_PROTO_HYSTERIA2 &&
        !strcmp(nodes[1].pass, "secret"));
+    ok("xray reality password takes precedence", count >= 3 && !strcmp(nodes[2].pbk, PBK));
     ok("xray reality grpc preserves service", count >= 3 && nodes[2].net == VL_NET_GRPC &&
        nodes[2].security == VL_SEC_REALITY && !strcmp(nodes[2].path, "/service/Tun"));
 }

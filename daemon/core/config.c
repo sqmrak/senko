@@ -1051,7 +1051,8 @@ static int xray_stream(const cJSON *ob, vl_server_t *s, char *why, size_t cap) {
         const cJSON *rs = jobj(st, "realitySettings");
         (void)jstr_copy_any(rs, s->sni, sizeof s->sni, "serverName", "server_name");
         (void)jstr_copy_any(rs, s->fp, sizeof s->fp, "fingerprint", "fp");
-        (void)jstr_copy_any(rs, s->pbk, sizeof s->pbk, "publicKey", "public_key");
+        if (jstr_copy(rs, "password", s->pbk, sizeof s->pbk) != 0 || !s->pbk[0])
+            (void)jstr_copy_any(rs, s->pbk, sizeof s->pbk, "publicKey", "public_key");
         jstr_first(rs, "shortId", s->sid, sizeof s->sid);
         if (!s->sid[0]) jstr_first(rs, "shortIds", s->sid, sizeof s->sid);
     }
