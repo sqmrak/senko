@@ -498,7 +498,6 @@ static void SenkoSetRowChecking(UIActivityIndicatorView *activity, BOOL checking
         _ping = [[UILabel alloc] initWithFrame:CGRectZero];
         _ping.backgroundColor = [UIColor clearColor];
         _ping.textAlignment = NSTextAlignmentRight;
-        _ping.font = SenkoFontText(13, YES);
         _ping.lineBreakMode = NSLineBreakByClipping;
         _ping.adjustsFontSizeToFitWidth = YES;
         _ping.minimumFontSize = 9.0f;
@@ -588,7 +587,8 @@ static void SenkoSetRowChecking(UIActivityIndicatorView *activity, BOOL checking
     CGFloat pingW = 58.0f;
     CGFloat pingH = 20.0f;
     CGFloat pingX = barsX - 6.0f - pingW;
-    _ping.frame = CGRectMake(pingX, rowMid - pingH * 0.5f, pingW, pingH);
+    _ping.frame = CGRectMake(pingX, rowMid - pingH * 0.5f,
+                             _pingButton.hidden ? pingW + barsW + 6.0f : pingW, pingH);
     _pingActivity.frame = CGRectMake(barsX - 2.0f, rowMid - 9.0f, 18.0f, 18.0f);
     _pingButton.frame = CGRectMake(pingX - 6.0f, rowMid - 15.0f,
                                    radioX - pingX, 30.0f);
@@ -693,6 +693,8 @@ static void SenkoSetRowChecking(UIActivityIndicatorView *activity, BOOL checking
    always take the theme ink; the on-dark variants belonged to the selected
    plate that no longer turns dark */
 - (void)styleLabels {
+    _cornersSize = CGSizeZero;
+    _ping.font = SenkoFontBody(13, YES);
     SenkoStyleInkLabel(_title);
     SenkoStyleMutedLabel(_detail);
     SenkoStyleMutedLabel(_transport);
