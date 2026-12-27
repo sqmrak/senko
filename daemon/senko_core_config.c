@@ -1,5 +1,8 @@
 #include "senko_core_config.h"
 
+#ifdef __APPLE__
+#include <dlfcn.h>
+#endif
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -101,10 +104,20 @@ static void append_grpc_service(json_out_t *j, const char *path, int multi) {
     append_string(j, service);
 }
 
-/* go on darwin verifies through Security unless the config names its own roots */
 static void append_roots(json_out_t *j, const char *ca_file) {
     if (!ca_file) return;
-    append_raw(j, ",\"disableSystemRoot\":true,\"certificates\":[{\"usage\":\"verify\",\"certificateFile\":");
+    /* go calls SecTrustCopyCertificateChain when using system roots.
+       ios 12 to 14 lack that symbol and must use the bundle alone */
+    int system_roots = 0;
+#ifdef __APPLE__
+    void *security = dlopen("/System/Library/Frameworks/Security.framework/Security", RTLD_LAZY);
+    if (security) {
+        system_roots = dlsym(security, "SecTrustCopyCertificateChain") != NULL;
+        dlclose(security);
+    }
+#endif
+    if (!system_roots) append_raw(j, ",\"disableSystemRoot\":true");
+    append_raw(j, ",\"certificates\":[{\"usage\":\"verify\",\"certificateFile\":");
     append_string(j, ca_file);
     append_raw(j, "}]");
 }

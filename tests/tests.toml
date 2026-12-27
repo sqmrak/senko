@@ -590,6 +590,11 @@ cflags = ["-std=c99", "-O2", "-Idaemon/core", "-Idaemon/core/third_party", "-pth
 ldflags = ["-pthread", "-pthread"]
 cwd = "tests"
 
+[test.subscription-roots]
+run = ["python3", "tests/test_subscription_roots.py"]
+inputs = ["tests/test_subscription_roots.py", "senkotlsfix/cacert.pem",
+          "senkotlsfix/roots/isrgrootx1.pem", "senkotlsfix/roots/isrgrootx2.pem"]
+
 [test.senko_core_config]
 src = [
   "tests/test_senko_core_config.c",
