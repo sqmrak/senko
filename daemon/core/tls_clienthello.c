@@ -1,5 +1,6 @@
 #include "tls_clienthello.h"
 
+#include <arpa/inet.h>
 #include <string.h>
 
 /* writer helpers keep length backpatches local to one buffer */
@@ -67,6 +68,10 @@ static uint16_t distinct_grease(prng_t *p, uint16_t other) {
 }
 
 static void ext_sni(w_t *w, const char *sni) {
+    /* RFC 6066 excludes IP literals. sending one selects the cover site on REALITY */
+    uint8_t address[16];
+    if (!sni || !sni[0] || inet_pton(AF_INET, sni, address) == 1 ||
+        inet_pton(AF_INET6, sni, address) == 1) return;
     size_t sl = strlen(sni);
     w_u16(w, 0x0000);
     size_t ext = w_mark_u16(w);
@@ -262,7 +267,7 @@ static void exts_chrome(w_t *w, const tls_ch_params_t *p, prng_t *pr, int use_ml
     uint16_t gg = prng_grease(pr), gv = prng_grease(pr);
     size_t exts = w_mark_u16(w);
       ext_grease_empty(w, g1);
-      if (p->sni && p->sni[0]) ext_sni(w, p->sni);
+      ext_sni(w, p->sni);
       ext_ems(w);
       ext_reneg(w);
       ext_groups_chrome(w, gg, mlkem768 != NULL);
@@ -291,7 +296,7 @@ static void exts_edge(w_t *w, const tls_ch_params_t *p, prng_t *pr) {
     uint16_t gg = prng_grease(pr), gv = prng_grease(pr);
     size_t exts = w_mark_u16(w);
       ext_grease_empty(w, g1);
-      if (p->sni && p->sni[0]) ext_sni(w, p->sni);
+      ext_sni(w, p->sni);
       ext_ems(w);
       ext_reneg(w);
       ext_groups_chrome(w, gg, mlkem768 != NULL);
@@ -310,7 +315,7 @@ static void exts_edge(w_t *w, const tls_ch_params_t *p, prng_t *pr) {
 
 static void exts_firefox(w_t *w, const tls_ch_params_t *p, prng_t *pr) {
     size_t exts = w_mark_u16(w);
-      if (p->sni && p->sni[0]) ext_sni(w, p->sni);
+      ext_sni(w, p->sni);
       ext_ems(w);
       ext_reneg(w);
       ext_groups_firefox(w, p->mlkem768_pub != NULL);
@@ -331,7 +336,7 @@ static void exts_firefox(w_t *w, const tls_ch_params_t *p, prng_t *pr) {
 static void exts_randomized(w_t *w, const tls_ch_params_t *p) {
 /* fixed order (no shuffle: our transcript must be reproducible for the seal), minimal browser-agnostic set */
     size_t exts = w_mark_u16(w);
-      if (p->sni && p->sni[0]) ext_sni(w, p->sni);
+      ext_sni(w, p->sni);
       ext_groups_x25519_p256(w);
       ext_sigalgs_default(w);
       ext_alpn(w);

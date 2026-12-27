@@ -134,7 +134,31 @@ static void check_no_repeated_extension(const char *name, tls_fp_t fp) {
     check(name, clean);
 }
 
+static void check_server_names(void) {
+    const tls_fp_t profiles[] = {
+        TLS_FP_CHROME, TLS_FP_EDGE, TLS_FP_FIREFOX, TLS_FP_FIREFOX_120, TLS_FP_QQ, TLS_FP_RANDOMIZED
+    };
+    const char *names[] = { "192.0.2.1", "2001:db8::1", "", NULL, "192.0.2.1.example" };
+    uint8_t hello[2048];
+    for (size_t i = 0; i < sizeof profiles / sizeof profiles[0]; ++i) {
+        tls_ch_params_t p = {0};
+        p.fp = profiles[i];
+        for (size_t j = 0; j < sizeof names / sizeof names[0]; ++j) {
+            size_t n = 0, len = 0;
+            p.sni = names[j];
+            check("build server name", tls_build_clienthello(&p, hello, sizeof hello, &n) == TLS_CH_OK);
+            const uint8_t *sni = find_extension(hello, n, 0, &len);
+            if (j == 4)
+                check("dns name survives", sni && len == strlen(p.sni) + 5 &&
+                      !memcmp(sni + 5, p.sni, len - 5));
+            else
+                check("no literal or empty server name", !sni && find_extension(hello, n, 43, NULL));
+        }
+    }
+}
+
 int main(void) {
+    check_server_names();
     tls_ch_params_t p;
     uint8_t hello[2048];
     size_t hello_len = 0, ext_len = 0;
