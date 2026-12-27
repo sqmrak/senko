@@ -187,6 +187,13 @@ static NSString *SenkoTextSettingKey(SenkoSettingsRow row) {
         [[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
                                                        target:self
                                                        action:@selector(donePressed)] autorelease];
+    UIBarButtonItem *done = self.navigationItem.leftBarButtonItem;
+    /* the pre-ios 7 gloss leaves the title above the button centre */
+    if (![UINavigationBar instancesRespondToSelector:@selector(setBarTintColor:)] &&
+        [done respondsToSelector:@selector(setTitlePositionAdjustment:forBarMetrics:)]) {
+        [done setTitlePositionAdjustment:UIOffsetMake(0, 2) forBarMetrics:UIBarMetricsDefault];
+        [done setTitlePositionAdjustment:UIOffsetMake(0, 2) forBarMetrics:UIBarMetricsLandscapePhone];
+    }
 
     SenkoApplyScreenChrome(self.view);
     _tv = [[UITableView alloc] initWithFrame:SenkoViewBounds(self.view)
