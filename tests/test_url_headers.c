@@ -28,7 +28,7 @@ int main(void) {
                     "custom header is before connection header");
     failed += check(url_build_get_cookie_header(&u, NULL, "User-Agent: legacy-client",
                                                 req, sizeof req, &n) == URL_OK &&
-                   strstr(req, "User-Agent: senko/1") == NULL &&
+                   strstr(req, "User-Agent: Happ/") == NULL &&
                    strstr(req, "User-Agent: legacy-client\r\n") != NULL,
                    "custom user agent replaces default");
     failed += check(url_build_get_cookie_header(&u, NULL, "X-Test: a\r\nX-Evil: b",
@@ -49,6 +49,21 @@ int main(void) {
                    strstr(req, "x-hwid: user-id\r\n") != NULL &&
                    strstr(req, "x-device-os: iOS\r\n") != NULL,
                    "custom hwid keeps independent device headers");
+
+    failed += check(url_build_get_cookie_header(&u, "old=1",
+                    "user-agent: Senko/4.7 +ios\tCookie: HWID=test",
+                    req, sizeof req, &n) == URL_OK &&
+                    strstr(req, "User-Agent: Senko/4.7 +ios\r\n") &&
+                    strstr(req, "Cookie: HWID=test\r\n") &&
+                    !strstr(req, "old=1") && !strstr(req, "Happ/") && !strchr(req, '\t'),
+                    "agent and hwid travel as separate headers");
+    const char *bad[] = {
+        "User-Agent:   ", "User-Agent: x\t", "User-Agent: x\tuser-agent: y",
+        "User-Agent: x\tX: a\r\nY: b", "User-Agent: x\tX: a\tY: b", "X: a\tY: b"
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
+        failed += check(url_build_get_cookie_header(&u, NULL, bad[i], req, sizeof req, &n)
+                        == URL_ERR_UNSAFE, "reject malformed subscription headers");
 
     char redirect[1024];
     failed += check(url_resolve_redirect(&u, "/sub/token/",

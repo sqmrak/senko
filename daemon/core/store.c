@@ -169,6 +169,7 @@ store_status_t store_replace_sub(store_t *st, size_t sub_index, const char *name
         ul >= sizeof st->subs[sub_index].url ||
         hl >= sizeof st->subs[sub_index].header)
         return STORE_ERR_TOO_LONG;
+    if (!senko_sub_header_parse(header, NULL)) return STORE_ERR_PARSE;
     for (size_t i = 0; i < STORE_MAX_SUBS; ++i) {
         if (i != sub_index && st->subs[i].used &&
             strcmp(st->subs[i].url, url) == 0)
@@ -516,21 +517,6 @@ store_status_t store_set_sub_title(store_t *st, size_t sub_index,
     return STORE_OK;
 }
 
-static int valid_sub_header(const char *header) {
-    if (!header || !header[0]) return 1;
-    const char *colon = strchr(header, ':');
-    if (!colon || colon == header) return 0;
-    for (const char *p = header; p < colon; ++p) {
-        unsigned char c = (unsigned char)*p;
-        if (c <= 0x20 || c >= 0x7f) return 0;
-    }
-    for (const char *p = colon + 1; *p; ++p) {
-        unsigned char c = (unsigned char)*p;
-        if (c < 0x20 || c == 0x7f) return 0;
-    }
-    return 1;
-}
-
 store_status_t store_set_sub_header(store_t *st, size_t sub_index,
                                     const char *header) {
     if (!st || !header) return STORE_ERR_ARG;
@@ -538,7 +524,7 @@ store_status_t store_set_sub_header(store_t *st, size_t sub_index,
         return STORE_ERR_RANGE;
     size_t n = strlen(header);
     if (n >= sizeof st->subs[sub_index].header) return STORE_ERR_TOO_LONG;
-    if (!valid_sub_header(header)) return STORE_ERR_PARSE;
+    if (!senko_sub_header_parse(header, NULL)) return STORE_ERR_PARSE;
     memcpy(st->subs[sub_index].header, header, n + 1);
     return STORE_OK;
 }
@@ -1191,7 +1177,7 @@ store_status_t store_deserialize(store_t *st, const char *buf, size_t len) {
                                                    decoded, sizeof decoded) < 0) {
                         decoded[0] = '\0';
                     }
-                    if (valid_sub_header(decoded))
+                    if (senko_sub_header_parse(decoded, NULL))
                         memcpy(st->subs[idx].header, decoded, strlen(decoded) + 1);
                 }
             }

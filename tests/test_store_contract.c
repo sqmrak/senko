@@ -294,6 +294,11 @@ int main(void) {
        "block ip-cidr 192.0.2.129/24", 28, NULL) == STORE_OK);
     char saved[8192];
     size_t saved_len = 0;
+    const char *headers = "User-Agent: Senko/4.7 +ios\tCookie: HWID=test";
+    ok("save agent with cookie", store_set_sub_header(&st, sub, headers) == STORE_OK);
+    ok("bad agent leaves subscription unchanged",
+       store_replace_sub(&st, sub, "Broken", "https://bad.example/", "User-Agent: a\r\nX: b") ==
+           STORE_ERR_PARSE && strcmp(st.subs[sub].header, headers) == 0);
     ok("serialize order and expiry",
        store_serialize(&st, saved, sizeof saved, &saved_len) == STORE_OK &&
        strstr(saved, "ORDER ") != NULL && strstr(saved, "SUBMETA ") != NULL &&
@@ -303,6 +308,7 @@ int main(void) {
     static store_t restored;
     ok("deserialize order and expiry",
        store_deserialize(&restored, saved, saved_len) == STORE_OK &&
+       strcmp(restored.subs[sub].header, headers) == 0 &&
        restored.subs[sub].expire == 1893456000ULL &&
        restored.subs[sub].upload == 1024ULL * 1024ULL &&
        restored.subs[sub].download == 2ULL * 1024ULL * 1024ULL &&

@@ -29,6 +29,16 @@ void ctl_engine_init(ctl_engine_t *e) {
     e->connected_at = 0;
 }
 
+static int decode_sub_header(const char *encoded, char *out, size_t cap) {
+    if (!cap) return -1;
+    if (strcmp(encoded, "-") == 0) {
+        out[0] = '\0';
+        return 0;
+    }
+    int n = url_percent_decode(encoded, strlen(encoded), out, cap);
+    return n >= 0 && (size_t)n == strlen(out) ? 0 : -1;
+}
+
 ctl_status_t ctl_engine_handle(ctl_engine_t *e, const ctl_cmd_t *cmd,
                                char *out, size_t cap, size_t *out_len,
                                ctl_action_t *action) {
@@ -187,10 +197,7 @@ ctl_status_t ctl_engine_handle(ctl_engine_t *e, const ctl_cmd_t *cmd,
                 return ctl_build_err("disconnect before editing active subscription",
                                      out, cap, out_len);
             char header[sizeof e->store.subs[si].header];
-            if (strcmp(cmd->value, "-") == 0) {
-                header[0] = '\0';
-            } else if (url_percent_decode(cmd->value, strlen(cmd->value),
-                                          header, sizeof header) < 0) {
+            if (decode_sub_header(cmd->value, header, sizeof header) != 0) {
                 return ctl_build_err("invalid request header", out, cap, out_len);
             }
             store_status_t r = store_replace_sub(&e->store, (size_t)si,
@@ -209,10 +216,7 @@ ctl_status_t ctl_engine_handle(ctl_engine_t *e, const ctl_cmd_t *cmd,
             if (si < 0 || si >= STORE_MAX_SUBS || !e->store.subs[si].used)
                 return ctl_build_err("no such subscription", out, cap, out_len);
             char decoded[sizeof e->store.subs[si].header];
-            if (strcmp(cmd->text, "-") == 0) {
-                decoded[0] = '\0';
-            } else if (url_percent_decode(cmd->text, strlen(cmd->text),
-                                          decoded, sizeof decoded) < 0) {
+            if (decode_sub_header(cmd->text, decoded, sizeof decoded) != 0) {
                 return ctl_build_err("invalid request header", out, cap, out_len);
             }
             store_status_t r = store_set_sub_header(&e->store, (size_t)si, decoded);

@@ -19,6 +19,7 @@
 #import "meow.h"
 #import "app_common.h"
 #include "../common/senko_paths.h"
+#include "../common/subscription_header.h"
 
 /* the same id the daemon already sends as x-hwid. a panel that binds a device
    must see one value whichever header carries it, so this never mints a second
@@ -107,6 +108,7 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
     NSString *_name;
     NSString *_url;
     NSString *_header;
+    NSString *_agent;
     UIScrollView *_scroll;
     UIView *_plate;
     UITextField *_nameField;
@@ -116,6 +118,7 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
     UIView *_nameLine;
     UIView *_urlLine;
     UITextField *_headerField;
+    UITextField *_agentField;
     UIView *_headerLine;
     UITextField *_activeField;
 
@@ -127,7 +130,15 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
         _subIdx = sub ? sub->index : -1;
         _name = [(sub && sub->name) ? sub->name : @"" copy];
         _url = [(sub && sub->url) ? sub->url : @"" copy];
-        _header = [(sub && sub->header) ? sub->header : @"" copy];
+        NSString *saved = sub && sub->header ? sub->header : @"";
+        senko_sub_header_t fields;
+        if (senko_sub_header_parse([saved UTF8String], &fields) && fields.agent) {
+            _agent = [[NSString alloc] initWithBytes:fields.agent length:fields.agent_len
+                                            encoding:NSUTF8StringEncoding];
+            _header = fields.header ? [[NSString alloc] initWithUTF8String:fields.header] : [@"" copy];
+        } else {
+            _header = [saved copy];
+        }
     }
     return self;
 }
@@ -137,6 +148,8 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
     [_name release];
     [_url release];
     [_header release];
+    [_agent release];
+    [_agentField release];
     [_scroll release];
     [_plate release];
     [_nameField release];
@@ -155,9 +168,7 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
 }
 
 - (void)savePressed {
-    [_nameField resignFirstResponder];
-    [_urlField resignFirstResponder];
-    [_headerField resignFirstResponder];
+    [self.view endEditing:YES];
     NSString *name = [[_nameField text] stringByTrimmingCharactersInSet:
                       [NSCharacterSet whitespaceAndNewlineCharacterSet]];
     NSString *url = [[_urlField text] stringByTrimmingCharactersInSet:
@@ -173,6 +184,21 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
     header = SenkoHeaderWithHWID(header, _hwidSwitch.on, &compatible);
     if (!compatible) {
         SenkoDialogAlert(SenkoLocalizedText(@"Error"), SenkoLocalizedText(@"HWID requires a Cookie request header"),
+                         SenkoDialogMoodError);
+        return;
+    }
+    NSString *agent = [_agentField.text stringByTrimmingCharactersInSet:
+                       [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSCharacterSet *controls = [NSCharacterSet controlCharacterSet];
+    BOOL invalid = ([agent length] && [agent rangeOfCharacterFromSet:controls].location != NSNotFound) ||
+                   ([header length] && [header rangeOfCharacterFromSet:controls].location != NSNotFound);
+    if ([agent length]) {
+        NSString *ua = [@"User-Agent: " stringByAppendingString:agent];
+        header = [header length] ? [NSString stringWithFormat:@"%@\t%@", ua, header] : ua;
+    }
+    if (invalid || [header lengthOfBytesUsingEncoding:NSUTF8StringEncoding] >= SENKO_SUB_HEADER_CAP ||
+        !senko_sub_header_parse([header UTF8String], NULL)) {
+        SenkoDialogAlert(SenkoLocalizedText(@"Error"), SenkoLocalizedText(@"Check User-Agent and request header"),
                          SenkoDialogMoodError);
         return;
     }
@@ -228,7 +254,7 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
     CGFloat maxW = SenkoSubscriptionEditorMaxWidth(b);
     if (contentW > maxW) contentW = maxW;
     CGFloat x = floorf((b.size.width - contentW) * 0.5f);
-    const CGFloat plateH = 410.0f;
+    const CGFloat plateH = 428.0f;
     _plate.frame = CGRectMake(x, 0, contentW, plateH);
     _scroll.contentSize = CGSizeMake(b.size.width, plateH + 24.0f);
 
@@ -241,6 +267,7 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
     _urlLine.frame = CGRectMake(0, 251, contentW, 1);
     _headerField.frame = CGRectMake(18, 267, fieldW, 48);
     _headerLine.frame = CGRectMake(0, 337, contentW, 1);
+    _agentField.frame = CGRectMake(18, 374, fieldW, 42);
 }
 
 - (void)viewDidLoad {
@@ -274,7 +301,7 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
     [_scroll addGestureRecognizer:tap];
     [self.view addSubview:_scroll];
 
-    _plate = [[UIView alloc] initWithFrame:CGRectMake(0, 0, contentW, 410)];
+    _plate = [[UIView alloc] initWithFrame:CGRectMake(0, 0, contentW, 428)];
     _plate.backgroundColor = [UIColor clearColor];
     _plate.autoresizingMask = UIViewAutoresizingNone;
     [_scroll addSubview:_plate];
@@ -335,7 +362,7 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
     _headerField.clearButtonMode = UITextFieldViewModeWhileEditing;
     _headerField.autocorrectionType = UITextAutocorrectionTypeNo;
     _headerField.autocapitalizationType = UITextAutocapitalizationTypeNone;
-    _headerField.returnKeyType = UIReturnKeyDone;
+    _headerField.returnKeyType = UIReturnKeyNext;
     [_plate addSubview:_headerField];
 
     _headerLine = [[UIView alloc] initWithFrame:CGRectMake(0, 337, contentW, 1)];
@@ -343,6 +370,22 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
         ? [UIColor colorWithWhite:0 alpha:0.14]
         : [UIColor colorWithWhite:1 alpha:0.28];
     [_plate addSubview:_headerLine];
+
+    UILabel *agentLabel = [self labelWithFrame:CGRectMake(18, 349, contentW - 36, 24)
+                                         text:@"User-Agent" color:kAccentBlue size:16 bold:YES];
+    agentLabel.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [_plate addSubview:agentLabel];
+    _agentField = [[UITextField alloc] initWithFrame:CGRectZero];
+    _agentField.textColor = kInk;
+    _agentField.font = SenkoFontText(15, NO);
+    _agentField.placeholder = @SENKO_DEFAULT_AGENT;
+    _agentField.text = _agent;
+    _agentField.delegate = self;
+    _agentField.clearButtonMode = UITextFieldViewModeWhileEditing;
+    _agentField.autocorrectionType = UITextAutocorrectionTypeNo;
+    _agentField.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    _agentField.returnKeyType = UIReturnKeyDone;
+    [_plate addSubview:_agentField];
 
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(keyboardChanged:)
@@ -378,6 +421,8 @@ static CGFloat SenkoSubscriptionEditorMaxWidth(CGRect bounds) {
         [_urlField becomeFirstResponder];
     } else if (tf == _urlField) {
         [_headerField becomeFirstResponder];
+    } else if (tf == _headerField) {
+        [_agentField becomeFirstResponder];
     } else {
         [tf resignFirstResponder];
     }

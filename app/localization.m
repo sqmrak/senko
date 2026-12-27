@@ -574,6 +574,7 @@ static void SenkoBuildTranslations(void) {
     SenkoAddTranslation(@"Subscription", @"Подписка");
     SenkoAddTranslation(@"Subscription profile", @"Профиль подписки");
     SenkoAddTranslation(@"Subscription URL", @"URL подписки");
+    SenkoAddTranslation(@"Check User-Agent and request header", @"Проверьте User-Agent и заголовок запроса");
     SenkoAddTranslation(@"Header: value", @"Заголовок: значение");
     SenkoAddTranslation(@"HWID requires a Cookie request header", @"HWID требует заголовок Cookie");
     SenkoAddTranslation(@"Request header", @"Заголовок запроса");
@@ -1184,6 +1185,7 @@ static void SenkoBuildTranslations(void) {
     SenkoAddChineseTranslation(@"Forget direct addresses", @"清除直连地址");
     SenkoAddChineseTranslation(@"Glass", @"玻璃");
     SenkoAddChineseTranslation(@"HWID requires a Cookie request header", @"HWID 需要 Cookie 请求头");
+    SenkoAddChineseTranslation(@"Check User-Agent and request header", @"请检查 User-Agent 和请求头");
     SenkoAddChineseTranslation(@"Header: value", @"请求头：值");
     SenkoAddChineseTranslation(@"Ignore device gating", @"忽略设备限制");
     SenkoAddChineseTranslation(@"Import", @"导入");

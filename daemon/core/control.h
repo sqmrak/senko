@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "../../common/subscription_header.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -69,7 +70,7 @@ typedef struct {
 /* keep the url and name separate */
     char           text[CTL_LINK_MAX];
     char           name[64];
-    char           value[512];
+    char           value[3 * SENKO_SUB_HEADER_CAP];
 /* CHECK only: report the stage timings as well as the total. old clients do
    not ask, and get exactly the reply they always got */
     int            want_stages;

@@ -881,7 +881,7 @@ struct ctl_fetch_job {
     uint64_t generation;
     int sub_index;
     char url[2048];
-    char header[512];
+    char header[SENKO_SUB_HEADER_CAP];
     int rc;
     unsigned char *body;
     size_t len;

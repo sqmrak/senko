@@ -4,6 +4,7 @@
 #include <stddef.h>
 
 #include "config.h"
+#include "../../common/subscription_header.h"
 #include "routing_profile.h"
 
 #ifdef __cplusplus
@@ -19,7 +20,7 @@ extern "C" {
 typedef struct {
     char name[64];
     char url[512];
-    char header[512]; /* optional HTTP header for subscription fetches */
+    char header[SENKO_SUB_HEADER_CAP];
     uint64_t expire;
     uint64_t upload;
     uint64_t download;

@@ -983,6 +983,25 @@ int main(void) {
     ok("refresh with header", strncmp(buf, "OK ", 3) == 0 &&
        strcmp(g_fetch.last_header, "Authorization: Bearer abc+test") == 0);
 
+    {
+        const char *cmd = "REPLACESUB 0 https://sub.example.com/feed User-Agent:%20Test%2Bios%09Cookie:%20HWID=abc Home\n";
+        write(cli, cmd, strlen(cmd));
+        exchange(&s, cli, buf, sizeof buf);
+        ok("save agent and cookie", strncmp(buf, "OK ", 3) == 0);
+        write(cli, "REFRESH 0\n", 10);
+        exchange(&s, cli, buf, sizeof buf);
+        ok("agent reaches subscription worker", strncmp(buf, "OK ", 3) == 0 &&
+           strcmp(g_fetch.last_header, "User-Agent: Test+ios\tCookie: HWID=abc") == 0);
+    }
+
+    {
+        const char *cmd = "REPLACESUB 0 https://sub.example.com/feed User-Agent:%20x%00y Home\n";
+        write(cli, cmd, strlen(cmd));
+        exchange(&s, cli, buf, sizeof buf);
+        ok("reject truncated agent", strncmp(buf, "ERR ", 4) == 0 &&
+           strcmp(s.engine.store.subs[0].header, "User-Agent: Test+ios\tCookie: HWID=abc") == 0);
+    }
+
     size_t sub_nodes_before_replace = s.engine.store.n;
     {
         const char *cmd =

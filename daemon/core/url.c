@@ -1,4 +1,5 @@
 #include "url.h"
+#include "../../common/subscription_header.h"
 #include "../../common/senko_paths.h"
 #include "net_safe.h"
 
@@ -169,21 +170,6 @@ url_status_t url_resolve_redirect(const url_t *base, const char *location,
     }
 }
 
-static int header_valid(const char *header) {
-    if (!header || !header[0]) return 1;
-    const char *colon = strchr(header, ':');
-    if (!colon || colon == header) return 0;
-    for (const char *p = header; p < colon; ++p) {
-        unsigned char c = (unsigned char)*p;
-        if (c <= 0x20 || c >= 0x7f) return 0;
-    }
-    for (const char *p = colon + 1; *p; ++p) {
-        unsigned char c = (unsigned char)*p;
-        if (c < 0x20 || c == 0x7f) return 0;
-    }
-    return 1;
-}
-
 void url_device_hwid(char *out, size_t cap) {
     if (!out || cap < 33) return;
     out[0] = '\0';
@@ -248,12 +234,12 @@ url_status_t url_build_get_cookie_header(const url_t *u, const char *cookie,
                                          const char *request_header,
                                          char *buf, size_t cap, size_t *out_len) {
     if (!u || !buf) return URL_ERR_ARG;
-    if (!header_valid(request_header)) return URL_ERR_UNSAFE;
+    senko_sub_header_t fields;
+    if (!senko_sub_header_parse(request_header, &fields)) return URL_ERR_UNSAFE;
 
     int default_port = u->is_https ? 443 : 80;
     const char *ck = (cookie && cookie[0]) ? cookie : NULL;
-    const char *hdr = (request_header && request_header[0]) ? request_header : NULL;
-    int custom_ua = header_name_is(hdr, "User-Agent");
+    const char *hdr = fields.header;
     int custom_accept = header_name_is(hdr, "Accept");
     int custom_cookie = header_name_is(hdr, "Cookie");
     int custom_hwid = header_name_is(hdr, "x-hwid") || header_name_is(hdr, "X-HWID");
@@ -279,15 +265,13 @@ url_status_t url_build_get_cookie_header(const url_t *u, const char *cookie,
     n = snprintf(buf + off, cap - off, "\r\n");
     if (n < 0 || (size_t)n >= cap - off) return URL_ERR_TOOLONG;
     off += (size_t)n;
-    if (!custom_ua) {
-        /* panels pick the feed format from the client id. remnawave answers a
-           bare "Happ/x" with its landing page or a link list whose balancer
-           profiles are placeholder hosts; "Happ/x/ios" gets the xray json
-           that names every node */
-        n = snprintf(buf + off, cap - off, "User-Agent: Happ/3.26.1/ios\r\n");
-        if (n < 0 || (size_t)n >= cap - off) return URL_ERR_TOOLONG;
-        off += (size_t)n;
-    }
+    /* remnawave uses the ios suffix to select the xray feed */
+    const char *agent = fields.agent ? fields.agent : SENKO_DEFAULT_AGENT;
+    size_t length = fields.agent ? fields.agent_len : strlen(agent);
+    if (length >= SENKO_SUB_HEADER_CAP) return URL_ERR_TOOLONG;
+    n = snprintf(buf + off, cap - off, "User-Agent: %.*s\r\n", (int)length, agent);
+    if (n < 0 || (size_t)n >= cap - off) return URL_ERR_TOOLONG;
+    off += (size_t)n;
     if (!custom_hwid) {
         char hwid[65];
         url_device_hwid(hwid, sizeof hwid);

@@ -37,6 +37,10 @@ links: `incy://add/`, `incy://import/` and `incy://crypt1/` open into a subscrip
 - add subscription: paste a url
 - menu button on the server list: subscription actions, or a picker with more than one
 - same button per subscription: refresh, ping, details, edit, remove
+- edit a subscription to set its User-Agent. clear the field to restore
+  `Happ/3.26.1/ios`. a cookie or another request header can stay in the
+  same subscription. both fields together fit in 511 bytes including
+  `User-Agent: ` and the separator
 - refresh and ping icons: instant checks
 - tap a heading: show or hide its servers
 
