@@ -231,6 +231,9 @@ int main(int argc, char **argv) {
     if (strcmp(mode, "reject") == 0) {
         int fd = hy2_engine_dial(engine, err, sizeof err);
         CHECK(fd < 0, "dial must fail");
+        char failure[320];
+        CHECK(hy2_engine_failure(engine, failure, sizeof failure) && !strcmp(failure, err),
+              "tunnel verification sees the dial failure");
         fprintf(stderr, "dial error: %s\n", err);
         CHECK(strstr(err, "authentication") != NULL || strstr(err, "certificate") != NULL ||
               strstr(err, "no answer") != NULL, "error names the cause");

@@ -47,6 +47,8 @@ typedef struct hy2_engine hy2_engine_t;
 hy2_engine_t *hy2_engine_start(const hy2_engine_config_t *config,
                                char *error, size_t error_cap);
 
+int hy2_engine_failure(hy2_engine_t *engine, char *error, size_t cap);
+
 /* matches tun_opener_dial_fn: waits for an authenticated connection and
    returns a nonblocking descriptor for one new stream, or -1 with a sentence
    in error */

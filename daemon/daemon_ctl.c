@@ -2147,7 +2147,9 @@ static int utun_carry_probe(daemon_ctl_t *d, int timeout_ms, int *ms_out,
     return 0;
 
 fail:
-    if (stage_out && stage_cap) snprintf(stage_out, stage_cap, "%s", stage);
+    if (stage_out && stage_cap &&
+        !hy2_engine_failure(d->embedded_utun.hy2, stage_out, stage_cap))
+        snprintf(stage_out, stage_cap, "%s", stage);
     return -1;
 }
 

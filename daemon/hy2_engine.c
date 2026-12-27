@@ -1089,11 +1089,13 @@ static int conn_read_packets(hy2_engine_t *e) {
                         ccerr->error_code >= 0x100 && ccerr->error_code <= 0x1ff)
                         detail_set(e, "the server refused the tls handshake (alert %u)",
                                    (unsigned)(ccerr->error_code - 0x100));
+                    else if (ccerr->type == NGTCP2_CCERR_TYPE_TRANSPORT &&
+                             ccerr->error_code == NGTCP2_TRANSPORT_PARAMETER_ERROR)
+                        detail_set(e, "QUIC transport parameters rejected (code 8)");
                     else
-                        detail_set(e, "the server closed the connection (code %llu%s%.60s)",
-                                   (unsigned long long)ccerr->error_code,
-                                   ccerr->reasonlen ? ": " : "",
-                                   ccerr->reasonlen ? (const char *)ccerr->reason : "");
+                        detail_set(e, "the server closed the connection (%s code %llu)",
+                                   ccerr->type == NGTCP2_CCERR_TYPE_APPLICATION ? "application" : "transport",
+                                   (unsigned long long)ccerr->error_code);
                 } else if (rv == NGTCP2_ERR_CRYPTO) {
                     detail_set(e, "%s", e->tls_detail[0] ? e->tls_detail : "tls handshake failed");
                 } else {
@@ -1139,7 +1141,7 @@ static void attempt_failed(hy2_engine_t *e, size_t index) {
     fprintf(stderr, "senkod: %s\n", message);
     conn_drop(e, 0, 1);
     if (e->tries_left > 0) return;
-    state_set(e, HY2_STATE_FAILED, message);
+    state_set(e, HY2_STATE_FAILED, why[0] ? why : "no answer, udp may be blocked");
 }
 
 static void begin_attempt(hy2_engine_t *e) {
@@ -1438,6 +1440,15 @@ hy2_engine_t *hy2_engine_start(const hy2_engine_config_t *config, char *error, s
     }
     e->thread_started = 1;
     return e;
+}
+
+int hy2_engine_failure(hy2_engine_t *e, char *error, size_t cap) {
+    if (!e || !error || !cap) return 0;
+    pthread_mutex_lock(&e->lock);
+    int failed = e->state == HY2_STATE_FAILED && e->last_error[0];
+    if (failed) snprintf(error, cap, "%s", e->last_error);
+    pthread_mutex_unlock(&e->lock);
+    return failed;
 }
 
 int hy2_engine_dial(void *context, char *error, size_t error_cap) {
