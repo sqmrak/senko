@@ -873,8 +873,8 @@ static int conn_open(hy2_engine_t *e, size_t index) {
         .get_path_challenge_data2 = ngtcp2_crypto_get_path_challenge_data2_cb,
     };
     ngtcp2_cid scid, dcid;
-    scid.datalen = 17;
-    dcid.datalen = 18;
+    scid.datalen = 8;
+    dcid.datalen = NGTCP2_MIN_INITIAL_DCIDLEN;
     if (RAND_bytes(scid.data, (int)scid.datalen) != 1 ||
         RAND_bytes(dcid.data, (int)dcid.datalen) != 1) {
         detail_set(e, "random bytes unavailable");
