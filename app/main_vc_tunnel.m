@@ -781,52 +781,66 @@ static const NSUInteger kSenkoAutoProbeLimit = 24;
     [self launchAutoProbes:++_autoGeneration];
 }
 
+/* a subscription refresh can move a server while its probe is queued */
+- (int)currentProbeIndex:(SenkoServer *)server {
+    for (SenkoServer *sv in _servers)
+        if (SenkoServerIdentityEqual(sv, server)) return sv->index;
+    return -1;
+}
+
 - (void)launchAutoProbes:(NSUInteger)generation {
     if (generation != _autoGeneration) return;
     /* every check holds a daemon client slot for its whole probe */
     while (_autoPending < 3 && _autoNext < [_autoQueue count]) {
         NSUInteger slot = _autoNext++;
         SenkoServer *server = [_autoQueue objectAtIndex:slot];
-        int index = server->index;
+        int index = [self currentProbeIndex:server];
+        if (index < 0) {
+            _autoDone++;
+            continue;
+        }
         NSNumber *key = [NSNumber numberWithInt:index];
         _autoPending++;
         [_serverStatus setObject:[NSNumber numberWithInt:-3] forKey:key];
         [self reloadServerRowForIndex:index];
         [_ctl checkIndex:index mode:@"tcp" reply:^(int ms, NSString *error) {
-            (void)error;
             if (generation != _autoGeneration) return;
             _autoPending--;
             _autoDone++;
-            [_autoResults replaceObjectAtIndex:slot withObject:[NSNumber numberWithInt:ms]];
-            [self setPingResult:ms forServerIndex:[key intValue]];
-            [self reloadServerRowForIndex:index];
-            if (_autoDone >= [_autoQueue count])
-                [self finishAutoProbes];
-            else
-                [self launchAutoProbes:generation];
+            id result = [NSNumber numberWithInt:ms];
+            if (ms < 0 && [error hasPrefix:@"REALITY "]) result = error;
+            [_autoResults replaceObjectAtIndex:slot withObject:result];
+            int current = [self currentProbeIndex:server];
+            if (current >= 0) {
+                [self setPingResult:ms forServerIndex:current];
+                [self reloadServerRowForIndex:current];
+            }
+            [self launchAutoProbes:generation];
         }];
     }
+    if (_autoQueue && _autoDone == [_autoQueue count]) [self finishAutoProbes];
 }
 
 /* a subscription refresh can renumber the catalog while the checks run, so the
    winner is found again by what it is rather than by the index it had */
 - (void)finishAutoProbes {
-    SenkoServer *winner = nil;
-    int bestMs = INT_MAX;
-    for (NSUInteger slot = 0; slot < [_autoQueue count]; ++slot) {
-        int ms = [[_autoResults objectAtIndex:slot] intValue];
-        if (ms >= 0 && ms < bestMs) {
-            bestMs = ms;
-            winner = [_autoQueue objectAtIndex:slot];
-        }
-    }
     int best = -1;
-    for (SenkoServer *sv in _servers) {
-        if (winner && SenkoServerIdentityEqual(sv, winner)) {
-            best = sv->index;
-            break;
+    int bestMs = INT_MAX;
+    NSString *failure = nil;
+    for (NSUInteger slot = 0; slot < [_autoQueue count]; ++slot) {
+        id result = [_autoResults objectAtIndex:slot];
+        if ([result isKindOfClass:[NSString class]]) {
+            failure = result;
+            continue;
         }
+        int ms = [result intValue];
+        if (ms < 0 || ms >= bestMs) continue;
+        int current = [self currentProbeIndex:[_autoQueue objectAtIndex:slot]];
+        if (current < 0) continue;
+        best = current;
+        bestMs = ms;
     }
+    failure = [[failure retain] autorelease];
     [_autoQueue release];
     _autoQueue = nil;
     [_autoResults release];
@@ -836,7 +850,7 @@ static const NSUInteger kSenkoAutoProbeLimit = 24;
         _state = [@"idle" copy];
         [_lastAlertErr release];
         _lastAlertErr = nil;
-        [self setLastErr:@"no server answered the check"];
+        [self setLastErr:failure ? failure : @"no server answered the check"];
         [self applyState];
         [self setToggleBusy:NO];
         return;
