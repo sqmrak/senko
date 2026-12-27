@@ -136,6 +136,9 @@ static void direct(tls13_aead_t suite) {
 }
 
 int main(void) {
+    const char *fallback = NULL;
+    assert(fp_from_name("hellofirefox_120", &fallback) == TLS_FP_FIREFOX_120 && !fallback);
+    assert(fp_from_name("firefox", &fallback) == TLS_FP_FIREFOX && !fallback);
     const tls13_aead_t suites[] = { TLS13_AEAD_AES128GCM, TLS13_AEAD_CHACHA20 };
     for (size_t i = 0; i < sizeof suites / sizeof suites[0]; ++i) {
         rejected(suites[i], PLAIN_VLESS, 1, BAD_TAG);

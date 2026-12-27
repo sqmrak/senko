@@ -27,7 +27,8 @@ typedef enum {
     TLS_FP_EDGE,
     TLS_FP_FIREFOX,
     TLS_FP_QQ,
-    TLS_FP_RANDOMIZED
+    TLS_FP_RANDOMIZED,
+    TLS_FP_FIREFOX_120
 } tls_fp_t;
 
 /* carry caller-owned random, session, key-share, sni, and fingerprint inputs */

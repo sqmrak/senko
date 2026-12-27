@@ -362,6 +362,7 @@ tls_ch_status_t tls_build_clienthello(const tls_ch_params_t *p,
     w_bytes(&w, p->session_id, TLS_CH_SESSIONID_LEN);
 
     switch (p->fp) {
+        case TLS_FP_FIREFOX_120:
         case TLS_FP_FIREFOX:    ciphers_firefox(&w); break;
         case TLS_FP_EDGE:       ciphers_edge(&w, cipher_grease); break;
         case TLS_FP_RANDOMIZED: ciphers_min(&w); break;
@@ -371,6 +372,7 @@ tls_ch_status_t tls_build_clienthello(const tls_ch_params_t *p,
     w_u8(&w, 0x01); w_u8(&w, 0x00); /* compression: null */
 
     switch (p->fp) {
+        case TLS_FP_FIREFOX_120:
         case TLS_FP_FIREFOX:    exts_firefox(&w, p, &pr); break;
         case TLS_FP_QQ:         exts_qq(&w, p, &pr); break;
         case TLS_FP_RANDOMIZED: exts_randomized(&w, p); break;

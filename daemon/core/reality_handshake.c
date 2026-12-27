@@ -907,6 +907,7 @@ static tls_fp_t fp_from_name(const char *name, const char **substituted_for) {
     static const struct { const char *name; tls_fp_t fp; int exact; } map[] = {
         { "chrome",           TLS_FP_CHROME,     1 },
         { "chrome_auto",      TLS_FP_CHROME,     1 },
+        { "hellofirefox_120", TLS_FP_FIREFOX_120, 1 },
         { "firefox",          TLS_FP_FIREFOX,    1 },
         { "edge",             TLS_FP_EDGE,       1 },
         { "qq",               TLS_FP_QQ,         1 },
@@ -973,7 +974,7 @@ static void *rh_open(int fd, const transport_tls_cfg_t *cfg) {
         else if (subst)
             fprintf(stderr, "senkod: no %s hello here, using chrome\n", subst);
     }
-    if (p.fp == TLS_FP_FIREFOX) {
+    if (p.fp == TLS_FP_FIREFOX || p.fp == TLS_FP_FIREFOX_120) {
         EC_GROUP *grp = EC_GROUP_new_by_curve_name(NID_X9_62_prime256v1);
         EC_POINT *pt = grp ? EC_POINT_new(grp) : NULL;
         BIGNUM *ord = grp ? BN_new() : NULL;
