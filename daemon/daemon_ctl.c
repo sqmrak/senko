@@ -1866,11 +1866,12 @@ static int diagnose_server(daemon_ctl_t *d, const vl_server_t *server, int timeo
     return ms;
 }
 
-int daemon_ctl_probe_server(void *ctx, const vl_server_t *server) {
+int daemon_ctl_probe_server(void *ctx, const vl_server_t *server,
+                            char *reason, size_t reason_cap) {
     daemon_ctl_t *d = (daemon_ctl_t *)ctx;
     if (!d || !server) return -1;
     if (server->proto != VL_PROTO_HYSTERIA2)
-        return diagnose_server(d, server, 6000, d->settings.ping_method, NULL, 0);
+        return diagnose_server(d, server, 6000, d->settings.ping_method, reason, reason_cap);
 
     char ip[INET_ADDRSTRLEN];
     if (!net_resolve_public_ipv4(server->host, server->port,
@@ -2220,13 +2221,13 @@ static int check_run(daemon_ctl_t *d, const char *mode, const vl_server_t *serve
     /* the tcp check stays a bare handshake: it tells a blocked port apart
        from a server that refuses the proxy, which the list ping cannot */
     if (strcmp(mode, "tcp") == 0) {
-        if (server->proto == VL_PROTO_HYSTERIA2) return daemon_ctl_probe_server(d, server);
+        if (server->proto == VL_PROTO_HYSTERIA2) return daemon_ctl_probe_server(d, server, reason, reason_cap);
         return diagnose_server(d, server, 6000, SENKO_PING_TCP, reason, reason_cap);
     }
     if (strcmp(mode, "real") == 0) {
         if (server->proto != VL_PROTO_HYSTERIA2)
             return diagnose_server(d, server, 6000, SENKO_PING_PROXY_GET, reason, reason_cap);
-        int ms = daemon_ctl_probe_server(d, server);
+        int ms = daemon_ctl_probe_server(d, server, reason, reason_cap);
         if (ms < 0 && reason && reason_cap)
             snprintf(reason, reason_cap, "no answer through the server");
         return ms;

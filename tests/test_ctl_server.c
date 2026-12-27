@@ -167,6 +167,13 @@ typedef struct {
 
 static probe_rec_t g_probe;
 
+static int refused_probe(void *ctx, const vl_server_t *server, char *reason, size_t cap) {
+    (void)ctx;
+    (void)server;
+    snprintf(reason, cap, "REALITY refused");
+    return -1;
+}
+
 static int mock_probe(void *ctx, const char *host, uint16_t port) {
     (void)ctx;
     g_probe.calls++;
@@ -1399,6 +1406,12 @@ int main(void) {
     write(cli, "PING 1\n", 7);
     exchange(&s, cli, buf, sizeof buf);
     ok("pong unreachable", strcmp(buf, "PONG 1 -1\n") == 0);
+
+    ctl_server_set_server_probe(&s, refused_probe);
+    write(cli, "PING 1\n", 7);
+    exchange(&s, cli, buf, sizeof buf);
+    ok("ping preserves the protocol failure", strcmp(buf, "ERR REALITY refused\n") == 0);
+    ctl_server_set_server_probe(&s, NULL);
 
     int pcalls = g_probe.calls;
     write(cli, "PING 99\n", 8);

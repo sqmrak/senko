@@ -67,7 +67,8 @@ typedef struct {
 } ctl_geo_state_t;
 
 typedef int (*ctl_probe_fn)(void *ctx, const char *host, uint16_t port);
-typedef int (*ctl_server_probe_fn)(void *ctx, const vl_server_t *server);
+typedef int (*ctl_server_probe_fn)(void *ctx, const vl_server_t *server,
+                            char *reason, size_t reason_cap);
 
 typedef int (*ctl_verify_fn)(void *ctx, char *reason, size_t reason_cap);
 

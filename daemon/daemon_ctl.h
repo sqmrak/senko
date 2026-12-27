@@ -113,7 +113,8 @@ int daemon_ctl_geo_fetch(void *ctx, const char *url, FILE *out, size_t max_bytes
                          size_t *written, char *error, size_t error_cap);
 
 int daemon_ctl_probe(void *ctx, const char *host, uint16_t port);
-int daemon_ctl_probe_server(void *ctx, const vl_server_t *server);
+int daemon_ctl_probe_server(void *ctx, const vl_server_t *server,
+                            char *reason, size_t reason_cap);
 
 int daemon_ctl_verify_tunnel(void *ctx, char *reason, size_t reason_cap);
 

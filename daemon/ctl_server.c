@@ -661,6 +661,7 @@ typedef struct {
     uint64_t generation;
     int server_index;
     int ms;
+    char reason[256];
     ctl_fetch_job_t *fetch; /* set when a fetch thread finished instead */
     ctl_premium_job_t *premium; /* set when a premium thread finished instead */
 } ctl_ping_result_t;
@@ -701,7 +702,8 @@ static void *run_ping_job(void *arg) {
     result.server_index = job->server_index;
     result.ms = -1;
     if (job->server->server_probe) {
-        result.ms = job->server->server_probe(job->server->apply_ctx, &job->profile);
+        result.ms = job->server->server_probe(job->server->apply_ctx, &job->profile,
+                                              result.reason, sizeof result.reason);
     } else if (job->server->probe) {
         result.ms = job->server->probe(job->server->apply_ctx,
                                        job->profile.host, job->profile.port);
@@ -718,10 +720,12 @@ static void finish_ping_result(ctl_server_t *s, const ctl_ping_result_t *result)
     if (c->fd != result->fd || c->generation != result->generation) return;
 
     record_ping(s, result->server_index, result->ms);
-    char reply[64];
+    char reply[288];
     size_t rn = 0;
-    if (ctl_build_pong(result->server_index, result->ms,
-                       reply, sizeof reply, &rn) == CTL_OK)
+    int rc = result->ms < 0 && result->reason[0]
+        ? ctl_build_err(result->reason, reply, sizeof reply, &rn)
+        : ctl_build_pong(result->server_index, result->ms, reply, sizeof reply, &rn);
+    if (rc == CTL_OK)
         client_write(c, reply, rn);
 }
 
