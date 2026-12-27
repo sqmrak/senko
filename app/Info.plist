@@ -17,11 +17,11 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>4.6.0-stable</string>
+    <string>4.7.0-stable</string>
     <key>UIViewControllerBasedStatusBarAppearance</key>
     <false/>
 	<key>CFBundleVersion</key>
-	<string>51</string>
+	<string>52</string>
     <!-- selawik for senko-metro, flat in the bundle root: uiappfonts resolves
          names against the bundle and ios 5 has no subdirectory guarantee -->
     <key>UIAppFonts</key>
