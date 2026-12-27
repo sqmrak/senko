@@ -311,7 +311,7 @@ static const CGFloat kSenkoAutoHeaderHeight = 78.0f;
     pingButton.frame = CGRectMake(colX + colW - ctl * 2.0f - 8.0f, y, ctl, ctl);
     CGFloat searchW = colW - ctl * 2.0f - 16.0f;
     searchPlate.frame = CGRectMake(colX, y, searchW, ctl);
-    searchPlate.layer.cornerRadius = ctl * 0.5f;
+    searchPlate.layer.cornerRadius = SenkoThemeIsHolo() ? SenkoThemeCardRadius() : ctl * 0.5f;
     searchIcon.frame = CGRectMake(10.0f, floorf((ctl - 20.0f) * 0.5f), 20.0f, 20.0f);
     searchField.frame = CGRectMake(36.0f, 0.0f, searchW - 42.0f, ctl);
 

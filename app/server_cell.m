@@ -634,7 +634,7 @@ static void SenkoSetRowChecking(UIActivityIndicatorView *activity, BOOL checking
     if (_groupFirst) round |= UIRectCornerTopLeft | UIRectCornerTopRight;
     if (_groupLast) round |= UIRectCornerBottomLeft | UIRectCornerBottomRight;
     CGFloat r = SenkoThemeCardRadius();
-    if (r < 12.0f) r = 12.0f;
+    if (!SenkoThemeIsHolo() && r < 12.0f) r = 12.0f;
     _corners.frame = _plate.bounds;
     _corners.path = [UIBezierPath bezierPathWithRoundedRect:_plate.bounds
                                           byRoundingCorners:round

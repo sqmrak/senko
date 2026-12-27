@@ -143,7 +143,7 @@ const SenkoThemeDef kSenkoThemeHolo = {
     "senko-holo",
     "Senko-Holo",
     "the look of android 4",
-    SenkoThemeCapFlat,
+    SenkoThemeCapFlat | SenkoThemeCapHolo,
     2.0f,
     FillHoloLight,
     FillHoloDark,

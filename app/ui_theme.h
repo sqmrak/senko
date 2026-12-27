@@ -77,6 +77,7 @@ BOOL SenkoThemeIsFrutigeraero(void);
    circular progress ring on the power button (see material.h) */
 BOOL SenkoThemeIsMaterial(void);
 /* 1 for senko-metro: flat tiles and segoe-style type (see SenkoFontTitle) */
+BOOL SenkoThemeIsHolo(void);
 BOOL SenkoThemeIsMetro(void);
 /* card corner; larger on ios16 */
 CGFloat SenkoThemeCardRadius(void);

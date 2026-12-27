@@ -601,6 +601,7 @@ static CAGradientLayer *SenkoPlateLayer(UIView *plate, NSString *name, CALayer *
    without a second palette. ios7 is the one theme with no light source, so it
    keeps a flat plate */
 void SenkoStyleHomePlate(UIView *plate, CGFloat radius, UIColor *base) {
+    if (SenkoThemeIsHolo()) radius = SenkoThemeCardRadius();
     UIView *backdrop = SenkoPlateBackdrop(plate, YES);
     BOOL light = SenkoThemeIsLight();
     BOOL flat = SenkoThemeIsFlat() && !SenkoThemeIsIos16();
@@ -726,7 +727,7 @@ static UILabel *SenkoHomeLabel(UIView *host, NSTextAlignment alignment) {
 CGFloat SenkoHomePlateRadius(void) {
     CGFloat r = SenkoThemeCardRadius();
 /* metro tiles stay square, the 14 point floor is for the rounded themes */
-    if (SenkoThemeIsMetro()) return r;
+    if (SenkoThemeIsMetro() || SenkoThemeIsHolo()) return r;
     return r < 14.0f ? 14.0f : r;
 }
 
