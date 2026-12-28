@@ -20,6 +20,20 @@ def shell_function(path, name):
     return match.group(0)
 
 
+class PackageFinishTests(unittest.TestCase):
+    def test_manager_owns_respring(self):
+        for script in (POSTINST, POSTINST.with_name('postrm')):
+            self.assertNotRegex(script.read_text(), r'KILLALL.*(SpringBoard|backboardd)')
+            body = shell_function(script, 'request_respring')
+            for fd, skip, expected in [('3 1', '0', 'finish:restart\n'),
+                                       ('3 1', '1', ''), ('', '0', ''), ('3;exit 1', '0', '')]:
+                result = subprocess.run(['sh', '-c', body + 'request_respring 3>&1'],
+                                        env=dict(os.environ, CYDIA=fd, SENKO_SKIP_RESPRING=skip),
+                                        capture_output=True, text=True, check=True)
+                self.assertEqual(result.stdout, expected)
+                self.assertEqual(result.stderr, '')
+
+
 FAKE_LAUNCHCTL = r'''#!/usr/bin/env python3
 import json
 import os

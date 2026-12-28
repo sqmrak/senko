@@ -780,12 +780,6 @@ refresh_app_cache() {
   "$UICACHE" -p "$APP" || "$UICACHE"
 }
 
-# a tester on taurine (ios 14) lost userland to the watchdog while dpkg configured
-# this package, and two things in the old tail were suspect there (not confirmed on a
-# device): uicache ran in the background and the respring cut it off two seconds later,
-# and backboardd was killed with SIGKILL, which makes launchd reboot userspace, which a
-# jailbreak of that range does not survive. from ios 12 uicache finishes first, and from
-# ios 14 only SpringBoard is restarted
 if [ "$IOS_MAJOR" -ge 12 ] 2>/dev/null; then
   refresh_app_cache >/dev/null 2>&1 </dev/null || true
 else
@@ -793,15 +787,18 @@ else
   ( refresh_app_cache >/dev/null 2>&1 || true ) </dev/null &
 fi
 
-if [ "${SENKO_SKIP_RESPRING:-0}" = "1" ]; then
-  exit 0
-fi
+# the package manager owns the restart button
+request_respring() {
+  [ "${SENKO_SKIP_RESPRING:-0}" != "1" ] || return 0
+  fd=${CYDIA%% *}
+  case "$fd" in
+    ''|*[!0-9]*) return 0 ;;
+  esac
+  (printf 'finish:restart\n' >&"$fd") || echo "senko: restart SpringBoard manually" >&2
+}
 
-# delaying respring lets dpkg record the configured state first
-if [ "$IOS_MAJOR" -ge 14 ] 2>/dev/null; then
-  ( sleep 2; "$KILLALL" -9 SpringBoard >/dev/null 2>&1 || true ) </dev/null >/dev/null 2>&1 &
-else
-  ( sleep 2; "$KILLALL" -9 SpringBoard backboardd >/dev/null 2>&1 || true ) </dev/null >/dev/null 2>&1 &
+if [ "${start_rc:-0}" != 3 ]; then
+  request_respring
 fi
 
 exit 0
