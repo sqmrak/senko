@@ -76,16 +76,18 @@ static void (*gOrigNotifyItemInt)(id, SEL, int) = NULL;
 static void (*gOrigNotifyItemLong)(id, SEL, long) = NULL;
 
 typedef struct {
-    long depth;
+    BOOL updating;
+    BOOL readingItem;
     BOOL setItemCalled;
     BOOL notified;
 } VPNThreadState;
 
 static pthread_key_t gThreadStateKey;
+static BOOL gThreadStateAvailable;
 static pthread_once_t gThreadStateOnce = PTHREAD_ONCE_INIT;
 
 static void VPNThreadStateKeyInit(void) {
-    pthread_key_create(&gThreadStateKey, free);
+    gThreadStateAvailable = pthread_key_create(&gThreadStateKey, free) == 0;
 }
 
 /* one state struct per thread: statuskit does not promise the vpn item is
@@ -93,10 +95,14 @@ static void VPNThreadStateKeyInit(void) {
    leak into a getter call a different thread makes for an unrelated item */
 static VPNThreadState *VPNThreadStateSlot(void) {
     pthread_once(&gThreadStateOnce, VPNThreadStateKeyInit);
+    if (!gThreadStateAvailable) return NULL;
     VPNThreadState *slot = (VPNThreadState *)pthread_getspecific(gThreadStateKey);
     if (!slot) {
         slot = (VPNThreadState *)calloc(1, sizeof(VPNThreadState));
-        if (slot) pthread_setspecific(gThreadStateKey, slot);
+        if (slot && pthread_setspecific(gThreadStateKey, slot) != 0) {
+            free(slot);
+            return NULL;
+        }
     }
     return slot;
 }
@@ -288,13 +294,13 @@ static BOOL VPNUsingVPNConnection(id self, SEL _cmd) {
     BOOL original = gOrigUsingVPN ? gOrigUsingVPN(self, _cmd) : NO;
     if (!__atomic_load_n(&gVPNActive, __ATOMIC_ACQUIRE)) return original;
     VPNThreadState *tstate = VPNThreadStateSlot();
-    if (!tstate || tstate->depth <= 0) return original;
+    if (!tstate || !tstate->readingItem) return original;
     return YES;
 }
 
 static BOOL VPNSetItemCommon(int index, BOOL enabled) {
     VPNThreadState *tstate = VPNThreadStateSlot();
-    if (tstate && tstate->depth > 0) {
+    if (tstate && tstate->readingItem) {
         __atomic_store_n(&gCachedVPNItemIndex, index, __ATOMIC_RELEASE);
         tstate->setItemCalled = YES;
         if (__atomic_load_n(&gVPNActive, __ATOMIC_ACQUIRE)) {
@@ -344,7 +350,7 @@ static void VPNCallOrigSetItemEnabled(id aggregator, int index, BOOL enabled) {
 
 static void VPNNotifyItemCommon(int index) {
     VPNThreadState *tstate = VPNThreadStateSlot();
-    if (tstate && tstate->depth > 0) {
+    if (tstate && tstate->readingItem) {
         __atomic_store_n(&gCachedVPNItemIndex, index, __ATOMIC_RELEASE);
         tstate->notified = YES;
     }
@@ -467,9 +473,15 @@ static void VPNUpdateVPNItem(id self, SEL _cmd) {
     Class boolEntryCls = objc_getClass("STStatusBarDataBoolEntry");
     BOOL isAgg = gIsAggregator && gItemOwnerClass && [self isKindOfClass:gItemOwnerClass];
     VPNThreadState *tstate = VPNThreadStateSlot();
-    BOOL outermost = (!tstate || tstate->depth == 0);
+    /* changing the entry or notifying statuskit can call the update again
+       outside the system getter scope */
+    if (!tstate || tstate->updating) {
+        if (gOrigUpdateVPNItem) gOrigUpdateVPNItem(self, _cmd);
+        return;
+    }
+    tstate->updating = YES;
 
-    if (outermost && isAgg && boolEntryCls) {
+    if (isAgg && boolEntryCls) {
         if (active && __atomic_load_n(&gCachedVPNItemIndex, __ATOMIC_ACQUIRE) < 0) {
             /* seed vpnEntry before the original runs: an aggregator that compares
                old and new then emits _notifyItemChanged:, which reveals the vpn item index */
@@ -481,23 +493,15 @@ static void VPNUpdateVPNItem(id self, SEL _cmd) {
         }
     }
 
-    if (tstate) {
-        if (outermost) {
-            tstate->setItemCalled = NO;
-            tstate->notified = NO;
-        }
-        tstate->depth++;
-    }
-
+    tstate->setItemCalled = NO;
+    tstate->notified = NO;
+    tstate->readingItem = YES;
     if (gOrigUpdateVPNItem) {
         gOrigUpdateVPNItem(self, _cmd);
     }
+    tstate->readingItem = NO;
 
-    if (tstate && tstate->depth > 0) {
-        tstate->depth--;
-    }
-
-    if (outermost && isAgg) {
+    if (isAgg) {
         if (boolEntryCls) {
             if (active) {
                 if (VPNSetSystemStatusVPNEntry(self, boolEntryCls, YES, NO, NO)) {
@@ -506,17 +510,18 @@ static void VPNUpdateVPNItem(id self, SEL _cmd) {
                 }
             } else if (__atomic_load_n(&gForcedSystemStatusVPN, __ATOMIC_ACQUIRE)) {
                 __atomic_store_n(&gForcedSystemStatusVPN, NO, __ATOMIC_RELEASE);
-                if (!tstate || !tstate->notified) {
+                if (!tstate->notified) {
                     VPNNotifyAggregatorItemChanged(self);
                 }
             }
-        } else if (active && (!tstate || !tstate->setItemCalled)) {
+        } else if (active && !tstate->setItemCalled) {
             int idx = __atomic_load_n(&gCachedVPNItemIndex, __ATOMIC_ACQUIRE);
             if (idx >= 0) {
                 VPNCallOrigSetItemEnabled(self, idx, YES);
             }
         }
     }
+    tstate->updating = NO;
 }
 
 static Method VPNFindItemMethod(Class cls, NSString *owner) {
@@ -525,7 +530,7 @@ static Method VPNFindItemMethod(Class cls, NSString *owner) {
         Method method = class_getInstanceMethod(cls, sel_registerName(names[n]));
         if (!method) continue;
         const char *types = method_getTypeEncoding(method);
-        if (types && types[0] != 'v') continue;
+        if (!types || types[0] != 'v' || method_getNumberOfArguments(method) != 2) continue;
         return method;
     }
     unsigned count = 0;
@@ -733,14 +738,14 @@ static BOOL VPNApplyStatus(BOOL enabled) {
 }
 
 @interface VPNStatusBarBridge : NSObject
-+ (void)markReady;
++ (void)markReady:(NSNotification *)notification;
 + (void)applyLater;
 + (void)applyNow;
 @end
 
 @implementation VPNStatusBarBridge
 
-+ (void)markReady {
++ (void)markReady:(NSNotification *)notification {
     if (gReady) return;
     gReady = YES;
     [self applyLater];
@@ -760,6 +765,11 @@ static BOOL VPNApplyStatus(BOOL enabled) {
     if (!gReady) return;
 
     BOOL enabled = __atomic_load_n(&gVPNActive, __ATOMIC_ACQUIRE) ? YES : NO;
+    /* an idle springboard has no senko item to restore */
+    if (!enabled && !gOrigUpdateVPNItem) {
+        gForceReapply = NO;
+        return;
+    }
     BOOL force = gForceReapply;
     gForceReapply = NO;
     if (gDidApply && gLastAppliedState == enabled && !force) {
@@ -872,21 +882,11 @@ void InitVPNStatusBar(void) {
             SetVPNStatusBarEnabled(NO);
         });
 
-        void (^scheduleReady)(void) = ^{
-            [[NSNotificationCenter defaultCenter]
-                addObserver:[VPNStatusBarBridge class]
-                   selector:@selector(markReady)
-                       name:UIApplicationDidFinishLaunchingNotification
-                     object:nil];
-
-            [VPNStatusBarBridge performSelector:@selector(markReady)
-                                       withObject:nil
-                                       afterDelay:2.0];
-        };
-        if ([NSThread isMainThread]) {
-            scheduleReady();
-        } else {
-            dispatch_async(dispatch_get_main_queue(), scheduleReady);
-        }
+        /* a slow springboard can still be launching after two seconds */
+        [[NSNotificationCenter defaultCenter]
+            addObserver:[VPNStatusBarBridge class]
+               selector:@selector(markReady:)
+                   name:UIApplicationDidFinishLaunchingNotification
+                 object:nil];
     }
 }
